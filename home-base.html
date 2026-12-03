@@ -281,6 +281,7 @@
     <summary>Feel</summary>
     <div class="body">
       <div class="row"><label>Tempo</label><input type="range" id="tempo" min="40" max="140" value="66"><output id="tempoV">66</output></div>
+      <div class="toggles"><span class="tg" id="halfT">Half speed (twice slower)</span></div>
       <div class="row"><label>Notes</label><select id="subdiv"><option value="1">Quarter notes</option><option value="0.5">Eighth notes</option><option value="0.5s">Swung eighths</option></select></div>
       <div class="row"><label>Sing-back gap</label><select id="gap"><option value="dep">After departures</option><option value="all">After every line</option><option value="off">Off (just listen)</option></select></div>
       <div class="row m-tri"><label>Shapes before global home</label><input type="range" id="pairs" min="1" max="6" value="1"><output id="pairsV">1</output></div>
@@ -524,6 +525,11 @@ $("hideT").onclick=()=>{state.hide=!state.hide;$("hideT").classList.toggle("on",
 [["tempo"],["pairs"],["droneVol"],["melVol"],["verb"]].forEach(([id])=>{
   const f=()=>{$(id+"V").textContent=$(id).value; applyMix();}; $(id).addEventListener("input",f);
 });
+// half-speed toggle: the slider keeps the number you chose, playback runs at half of it
+let halfSpeed=false; try{ halfSpeed=localStorage.getItem("thb.half")==="1"; }catch(e){}
+const tempoEff=()=>+$("tempo").value/(halfSpeed?2:1);
+$("halfT").classList.toggle("on",halfSpeed);
+$("halfT").onclick=()=>{ halfSpeed=!halfSpeed; $("halfT").classList.toggle("on",halfSpeed); try{localStorage.setItem("thb.half",halfSpeed?"1":"0")}catch(e){} };
 // remember the tempo between visits
 try{ const tv=+localStorage.getItem("thb.tempo"); if(tv>=40&&tv<=140){ $("tempo").value=tv; $("tempoV").textContent=tv; } }catch(e){}
 ["input","change"].forEach(ev=>$("tempo").addEventListener(ev,()=>{ try{localStorage.setItem("thb.tempo",$("tempo").value)}catch(e){} }));
@@ -1370,7 +1376,7 @@ function stopDrone(){
 // ---------- Scheduler ----------
 let playing=false,nextTime=0,startTime=0,timer=null,uiEvents=[],raf=null;
 function noteTimes(n){
-  const beat=60/+$("tempo").value, sv=$("subdiv").value, swing=sv==="0.5s", u=beat*(sv==="1"?1:.5);
+  const beat=60/tempoEff(), sv=$("subdiv").value, swing=sv==="0.5s", u=beat*(sv==="1"?1:.5);
   const times=[],durs=[]; let t=0;
   for(let i=0;i<n;i++){ const d=swing?(i%2===0?u*4/3:u*2/3):u; times.push(t); durs.push(d); t+=d; }
   return {times,durs,total:t,beat};
@@ -1382,9 +1388,9 @@ function scheduleItem(it,t0){
   // a new key: the drone alone for a moment, so the new ground settles before anything is played on it
   if(it.lead){ uiEvents.push({time:t,type:"key",it}); t+=it.lead; }
   // Sing first: a silent moment to sing the away before it plays (preGap is in beats)
-  if(it.preGap){ uiEvents.push({time:t,type:"you",pre:true,it}); t+=it.preGap*(60/+$("tempo").value); }
+  if(it.preGap){ uiEvents.push({time:t,type:"you",pre:true,it}); t+=it.preGap*(60/tempoEff()); }
   if(it.chord||it.chordNotes){   // chordNotes: semitones from home's 1 (C ↔ G uses it for the G chord and voicings)
-    const beat=60/+$("tempo").value, cb=it.chordBeats||2;
+    const beat=60/tempoEff(), cb=it.chordBeats||2;
     chord((it.chordNotes||[-12,-8,-5,0]).map(x=>b+x),t,beat*cb);
     uiEvents.push({time:t,type:"line",it,hl:-1});
     t+=beat*(cb+.5);
