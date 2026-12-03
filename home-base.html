@@ -116,9 +116,16 @@
   body:not([data-cells="1"]) .m-cell{display:none!important}
   body[data-cells="1"] .nocell{display:none!important}
   .chip.cn{box-shadow:0 0 0 2px var(--home)}
-  /* Chord tones tab: its own mode on the same player */
-  body[data-mode="ct"] .m-tri{display:none!important}
-  body:not([data-mode="ct"]) .m-ct{display:none!important}
+  /* Triads tab: its own mode on the same player */
+  body[data-mode="tr"] .m-tri{display:none!important}
+  body:not([data-mode="tr"]) .m-tr{display:none!important}
+  body:not([data-mode="iv"]):not([data-mode="tr"]) #triName{display:none!important}
+  .trg{display:flex;flex-wrap:wrap;gap:6px}
+  .trg .tg{min-width:44px;text-align:center}
+  .trg .tg small{display:block;font-size:10.5px;color:var(--mute);letter-spacing:.04em}
+  .trg .tg.on small{color:inherit;opacity:.8}
+  .trg .tg.nw{box-shadow:0 0 0 2px var(--home)}
+  #trNext .lk{color:var(--mute)} #trNext .lk b{color:var(--ink);opacity:.55;font-weight:600;display:inline-block;min-width:26px}
   .keytag{text-align:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:6px;min-height:15px}
   .keytag b{color:var(--home);font-weight:600}
 </style>
@@ -129,9 +136,9 @@
   <h1>Triad Home Base</h1>
   <div class="tabs" id="tabs" role="tablist">
     <button class="tab on" data-t="1" role="tab"><b>1</b>Major triad</button>
-    <button class="tab" data-t="iv" role="tab" id="ivTab"><b>1b</b>C ↔ G</button>
-    <button class="tab" data-t="f" role="tab" id="fTab"><b>1c</b>C ↔ F</button>
-    <button class="tab" data-t="ct" role="tab" id="ctTab"><b>♩</b>Chord tones</button>
+    <button class="tab" data-t="iv" role="tab" id="ivTab" style="display:none"><b>1b</b>C ↔ G</button>
+    <button class="tab" data-t="f" role="tab" id="fTab" style="display:none"><b>1c</b>C ↔ F</button>
+    <button class="tab" data-t="tr" role="tab" id="trTab"><b>△</b>Triads</button>
     <button class="tab" data-t="c" role="tab" id="cTab"><b>♪</b>Cells</button>
     <button class="tab later" data-t="2" role="tab"><b>2</b>I7 as home</button>
     <button class="tab later" data-t="3" role="tab"><b>3</b>Blue rub</button>
@@ -168,7 +175,7 @@
     <div class="blk"><div class="k">Checkpoint</div><div class="v">A full chorus at a jam where you're hearing, not calculating.</div></div></div></div>
 
   <div class="pane on" id="pane1">
-  <p class="sub m-ct">One sound at a time over the bass. You hear the bass, then one note above it, and its number. The ground can move to any key; the number stays the same. Each round goes from 1 3 5 to the cell of the week.</p>
+  <p class="sub m-tr">Pick triads by number. Every trip leaves home, visits your triads, and comes back. The numbers on the notes are always from home, so 5 shows 5 7 2.</p>
   <p class="sub m-cell">The cell of the week in real lines, over the drone. Each line plays as home, then the line, then the same notes plain, so you hear what was added. Chord tones show as numbers; every other note is red. The cell is outlined in gold. Tap ☆ Save lick to keep one.</p>
   <p class="sub m-tri nocell">Press play and stay inside one major triad. Each shape leaves home with one decoration, then comes back clean. Every few rounds you return to plain 1-3-5.</p>
   <p class="sub m-iv" id="ivSub">Two triads, home and away. <b class="ivI">C</b> is the ground you stand on. <span class="awv"><b class="ivV">G</b> keeps the 5 and moves 1→7 and 3→2, so the light shifts and pulls you back.</span><span class="awf"><b class="ivV">F</b> keeps the 1 and lifts 3→4 and 5→6, so home widens, then settles back down.</span> Every trip leaves home and comes back.</p>
@@ -176,7 +183,7 @@
   <div class="stage" id="stage">
     <div class="status" id="status"><span>Ready</span><small id="where"></small></div>
     <div class="keytag" id="keyTag"></div>
-    <div class="tri m-iv" id="triName"></div>
+    <div class="tri" id="triName"></div>
     <div class="chips" id="chips"><div class="chip">1</div><div class="chip">3</div><div class="chip">5</div></div>
     <div class="desc" id="desc">Drone + home + departures</div>
     <div class="srcline" id="srcLine"></div>
@@ -233,24 +240,34 @@
     </div>
   </details>
 
-  <details open class="m-ct" id="ctPanel">
-    <summary>Chord tones</summary>
+  <details open class="m-tr" id="trPanel">
+    <summary><span>Triads <span id="trN" style="color:var(--mute);font-weight:500"></span></span></summary>
     <div class="body">
-      <div class="grp">Path</div>
-      <div class="toggles" id="ctStageT"></div>
-      <div class="how" id="ctHow" style="font-size:12.5px">Each round: home, then 1, 3 and 5 one at a time over the bass, then each note of the cell alone, then the cell as a shape, then three lines that use it.</div>
-      <div class="how" id="ctCell" style="font-size:12.5px"></div>
-      <div class="toggles"><span class="tg" id="ctHideT">Name it first</span></div>
-      <div class="how" style="font-size:12.5px;margin-top:-6px">The number stays hidden. Sing it and name it in the gap, then it plays again with the answer.</div>
-      <div class="row"><label>Hear each</label><select id="ctRep"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></div>
-      <div class="how" style="font-size:12.5px">For all keys, set <b>Move keys</b> under Feel. Every round in a new key starts with the drone alone, then home.</div>
+      <div class="grp">Your triads · tap as many as you like</div>
+      <div class="trg" id="trOpen"></div>
+      <div class="how" style="font-size:12.5px">A triad's name is the number of its root over home, so 5 is the major triad on 5. Pick 4 and 5 and every trip goes home → 4 → 5 → home, or a variation of it.</div>
+      <div class="grp">Now exploring</div>
+      <div class="how" id="trNow" style="font-size:13px"></div>
+      <div class="toggles"><span class="tg" id="trGo">✓ Good to go · open the next triad</span><span class="tg" id="trBack" style="opacity:.6">Step back</span></div>
+      <div class="grp">Coming next</div>
+      <div class="how" id="trNext" style="font-size:12.5px;line-height:1.7"></div>
+      <div class="toggles"><span class="tg" id="trVaryT">Vary the trip</span></div>
+      <div class="how" style="font-size:12.5px;margin-top:-6px">On: the order changes, sometimes home comes between triads, sometimes the trip turns back (4 → 5 → 4). Off: always in the order you picked them.</div>
+      <div class="grp">Drill</div>
+      <div class="toggles" id="trDrillT"></div>
+      <div class="how" id="trHow" style="font-size:12.5px"></div>
+      <div class="toggles" id="trFlowT"></div>
+      <div class="grp">Blocks & arpeggios play as</div>
+      <div class="toggles" id="trPlayT"></div>
+      <div class="row"><label>Hear each</label><select id="trRep"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></div>
+      <div class="how" style="font-size:12.5px">For all keys, set <b>Move keys</b> under Feel.</div>
     </div>
   </details>
 
   <details open class="m-cell" id="cellPanel">
     <summary><span>Cell lines <span id="cellN" style="color:var(--mute);font-weight:500"></span></span></summary>
     <div class="body">
-      <div class="grp">Cell</div>
+      <div class="grp">Cells · tap as many as you like</div>
       <div class="toggles" id="cellChips"></div>
       <div class="grp">Lines</div>
       <div class="toggles" id="cellSrcT"></div>
@@ -364,9 +381,9 @@
   function show(t){
     if(!tabs.some(b=>b.dataset.t===t)) t="1";
     tabs.forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-    const pane=(t==="iv"||t==="f"||t==="c"||t==="ct")?"1":t;
+    const pane=(t==="iv"||t==="f"||t==="c"||t==="tr")?"1":t;
     document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="pane"+pane));
-    const mode=(t==="iv"||t==="f")?"iv":t==="ct"?"ct":"tri", away=t==="f"?"IV":"V";
+    const mode=(t==="iv"||t==="f")?"iv":t==="tr"?"tr":"tri", away=t==="f"?"IV":"V";
     const cm=t==="c"?"1":"0";
     const changed=document.body.dataset.mode!==mode||(mode==="iv"&&document.body.dataset.away!==away)||(document.body.dataset.cells||"0")!==cm;
     document.body.dataset.mode=mode; document.body.dataset.away=away; document.body.dataset.cells=cm;
@@ -507,6 +524,9 @@ $("hideT").onclick=()=>{state.hide=!state.hide;$("hideT").classList.toggle("on",
 [["tempo"],["pairs"],["droneVol"],["melVol"],["verb"]].forEach(([id])=>{
   const f=()=>{$(id+"V").textContent=$(id).value; applyMix();}; $(id).addEventListener("input",f);
 });
+// remember the tempo between visits
+try{ const tv=+localStorage.getItem("thb.tempo"); if(tv>=40&&tv<=140){ $("tempo").value=tv; $("tempoV").textContent=tv; } }catch(e){}
+["input","change"].forEach(ev=>$("tempo").addEventListener(ev,()=>{ try{localStorage.setItem("thb.tempo",$("tempo").value)}catch(e){} }));
 function drawStrip(){
   const s=$("strip"); s.innerHTML="";
   for(let i=0;i<12;i++){const c=document.createElement("div");c.className="cell"+([0,4,7].includes(i)?" ct":"");c.textContent=LABEL[i];c.id="cell"+i;s.appendChild(c)}
@@ -541,10 +561,10 @@ function makeDeparture(){
   const sh=SHAPES[0]; return {shape:sh,line:sh.n.map(s=>({s})),desc:"1-3-5"};
 }
 let queue=[], cycle=0;
-const MODE=()=>{ const m=document.body.dataset.mode; return m==="iv"||m==="ct"?m:"tri"; };
+const MODE=()=>{ const m=document.body.dataset.mode; return m==="iv"||m==="tr"?m:"tri"; };
 function refill(){
   const moved=keyStep(), n0=queue.length;
-  if(MODE()==="iv") refillIV(); else if(MODE()==="ct"&&window.refillCT) refillCT(); else refillTri();
+  if(MODE()==="iv") refillIV(); else if(MODE()==="tr"&&window.refillTR) refillTR(); else refillTri();
   const fresh=queue.slice(n0); fresh.forEach(it=>{ if(it.key==null) it.key=curKey; });
   if(moved){
     const nk=`New key: ${KEYS[curKey]} major. Same numbers, new ground.`;
@@ -1314,7 +1334,7 @@ function cancelVoices(now){
   });
   voices=[];
 }
-function chord(ms,t,dur){ ms.forEach((m,i)=>note(m,t+i*.012,dur,.62)); }
+function chord(ms,t,dur,vel){ ms.forEach((m,i)=>note(m,t+i*.012,dur,vel||.62)); }
 // The tanpura-style C drone from the other apps, looped and shifted to the key (never more than 6 semitones)
 const droneRate=k=>Math.pow(2,(k>5?k-12:k)/12);
 let droneKey=null, drones=[], KEYREC=null;   // KEYREC: [time, key] while planning the screen-off audio file
@@ -1379,7 +1399,7 @@ function scheduleItem(it,t0){
   }
   if(!(it.chord||it.chordNotes)) uiEvents.push({time:t,type:"line",it,hl:-1});
   // backing: chords under a line, at beats from its start (the V → I licks)
-  (it.backing||[]).forEach(c=>chord(c.notes.map(x=>b+x),t+c.tb*nt.beat,c.beats*nt.beat));
+  (it.backing||[]).forEach(c=>chord(c.notes.map(x=>b+x),t+c.tb*nt.beat,c.beats*nt.beat,c.vel));
   if(!it.noLine) it.line.forEach((x,i)=>{
     note(b+x.s,t+nt.times[i],nt.durs[i],x.dec?1.05:.95);
     uiEvents.push({time:t+nt.times[i],type:"hl",it,hl:i});
@@ -1696,14 +1716,17 @@ favUI();
 // ♪ Cells tab: the same player as tab 1, fed with lines that carry the cell of the week (cell-licks.js, cell-library.js)
 (function(){
   const CP=window.CellsPlayer; if(!CP) return;
-  const S={ix:-1,src:"all",rep:2,early:true,bag:[]};
+  const S={ix:-1,ixs:null,src:"all",rep:2,early:true,bag:[]};
   try{ Object.assign(S,JSON.parse(localStorage.getItem("thb.cells")||"{}")); }catch(e){}
   // a new week starts on the new week's cell; after that your own pick sticks until the next week
   const WK=Math.floor(Date.now()/(7*864e5));
-  if(S.wk!==WK){ const w=CP.cells.findIndex(c=>c.ix===CP.thisWeek()); if(w>=0) S.ix=w; S.wk=WK; }
+  if(S.wk!==WK){ const w=CP.cells.findIndex(c=>c.ix===CP.thisWeek()); if(w>=0){ S.ix=w; if(Array.isArray(S.ixs)&&!S.ixs.includes(w)) S.ixs.push(w); } S.wk=WK; }
   if(!(S.ix>=0&&S.ix<CP.cells.length)){ const w=CP.cells.findIndex(c=>c.ix===CP.thisWeek()); S.ix=w>=0?w:CP.cells.length-1; }
-  const keep=()=>{ try{ localStorage.setItem("thb.cells",JSON.stringify({ix:S.ix,src:S.src,rep:S.rep,early:S.early,wk:S.wk})); }catch(e){} };
-  const pool=()=>CP.lickList(S.ix,S.src);
+  // several cells can be picked; a new week's cell is added to the picks automatically
+  if(!Array.isArray(S.ixs)) S.ixs=[S.ix];
+  S.ixs=S.ixs.filter(i=>i>=0&&i<CP.cells.length); if(!S.ixs.includes(S.ix)&&S.ix>=0) S.ixs.push(S.ix); if(!S.ixs.length) S.ixs=[S.ix];
+  const keep=()=>{ try{ localStorage.setItem("thb.cells",JSON.stringify({ix:S.ix,ixs:S.ixs,src:S.src,rep:S.rep,early:S.early,wk:S.wk})); }catch(e){} };
+  const pool=()=>{ const seen=new Set(), out=[]; S.ixs.forEach(i=>CP.lickList(i,S.src).forEach(L=>{ if(!seen.has(L)){ seen.add(L); out.push(L); } })); return out; };
   window.cellsOn=()=>document.body.dataset.cells==="1";
   window.cellRep=()=>S.rep;
   window.cellIx=()=>S.ix;
@@ -1713,14 +1736,14 @@ favUI();
   };
   const SRC=[["all","Built + real"],["real","Real lines only"],["built","Built lines only"]];
   function ui(){
-    document.getElementById("cellChips").innerHTML=CP.cells.map((c,i)=>`<span class="tg${i===S.ix?" on":""}" data-i="${i}">${c.deg}${c.ix===CP.thisWeek()?" · this week":""}</span>`).join("");
+    document.getElementById("cellChips").innerHTML=CP.cells.map((c,i)=>`<span class="tg${S.ixs.includes(i)?" on":""}" data-i="${i}">${c.deg}${c.ix===CP.thisWeek()?" · this week":""}</span>`).join("");
     document.getElementById("cellSrcT").innerHTML=SRC.map(([k,n])=>`<span class="tg${S.src===k?" on":""}" data-s="${k}">${n}</span>`).join("");
     document.getElementById("cellEraT").classList.toggle("on",S.early);
     document.getElementById("cellRep").value=String(S.rep);
     document.getElementById("cellN").textContent=`(${pool().length} lines)`;
   }
   function changed(){ S.bag=[]; keep(); ui(); try{ if(playing) queue=[]; }catch(e){} window.dispatchEvent(new CustomEvent("thb:cell")); }
-  document.getElementById("cellChips").onclick=e=>{ const b=e.target.closest("[data-i]"); if(!b) return; S.ix=+b.dataset.i; changed(); };
+  document.getElementById("cellChips").onclick=e=>{ const b=e.target.closest("[data-i]"); if(!b) return; const i=+b.dataset.i, k=S.ixs.indexOf(i); if(k>=0){ if(S.ixs.length>1) S.ixs.splice(k,1); } else S.ixs.push(i); S.ix=S.ixs[S.ixs.length-1]; changed(); };
   document.getElementById("cellSrcT").onclick=e=>{ const b=e.target.closest("[data-s]"); if(!b) return; S.src=b.dataset.s; changed(); };
   document.getElementById("cellEraT").onclick=()=>{ S.early=!S.early; changed(); };
   document.getElementById("cellRep").onchange=e=>{ S.rep=+e.target.value; changed(); };
@@ -1728,76 +1751,182 @@ favUI();
 })();
 </script>
 <script>
-// ♩ Chord tones tab: one note over the bass, then the cell of the week, on tab 1's player.
-// Lines are in semitones from home's 1, so the global key setting moves every one of them.
+// △ Triads tab: pick any triads by number (multiselect). Every trip leaves home, visits your triads, and comes back.
+// Roots are semitones from home's 1, so the global key setting moves every one of them.
 (function(){
-  const CT={stage:"auto",rep:2,hide:false};
-  try{ Object.assign(CT,JSON.parse(localStorage.getItem("thb.ct")||"{}")); }catch(e){}
-  const keep=()=>{ try{ localStorage.setItem("thb.ct",JSON.stringify(CT)); }catch(e){} };
-  const STAGES=[["auto","1 3 5 → cell"],["tones","Only 1 3 5"],["cell","Only the cell"]];
-  const HOW={auto:"Each round: home, then 1, 3 and 5 one at a time over the bass, then each note of the cell alone, then the cell as a shape, then three lines that use it.",
-    tones:"Each round: home, then 1, 3 and 5 one at a time over the bass, in a new order every time.",
-    cell:"Each round: home, then each note of the cell alone over the bass, then the cell as a shape, then three lines that use it."};
-  const CTONE=[0,4,7];
-  const cellNow=()=>{ const C=window.CellsPlayer; if(!C||!window.cellIx) return null; return C.cells[cellIx()]||null; };
+  const Q={maj:{iv:[0,4,7],suf:""},min:{iv:[0,3,7],suf:"m"},dim:{iv:[0,3,6],suf:"°"},aug:{iv:[0,4,8],suf:"+"}};
+  // [id, root (semitones from 1), quality]
+  // The roadmap: one triad opens at a time, when you say the last one is good to go.
+  // 5 → 4 → 6m is the plan from the colour work (the pull, home in shade, home in sunlight); the rest goes from close to far.
+  const ROAD=[["5",7,"maj","The pull. 1 drops to 7, 3 drops to 2, 5 stays."],
+    ["4",5,"maj","Home in shade. 1 stays, 3 and 5 lift to 4 and 6."],
+    ["6m",9,"min","Home in sunlight. 1 and 3 stay, 5 lifts to 6."],
+    ["2m",2,"min","The step before 5. 2m → 5 → 1 is the ii–V–I, as triads."],
+    ["3m",4,"min","Home's bright cousin. 3 and 5 stay, 1 drops to 7."],
+    ["7°",11,"dim","The core of 5's pull: 7 2 4, every note leaning home."],
+    ["♭7",10,"maj","The blues colour. ♭7 2 4: home's ♭7 with a step up to 4."],
+    ["4m",5,"min","The sad 4. ♭6 sinks down to 5."],
+    ["♭6",8,"maj","Borrowed from minor. ♭6 1 ♭3, a dark wide sky."],
+    ["♭3",3,"maj","Borrowed from minor. ♭3 5 ♭7, bluesy and bold."],
+    ["2",2,"maj","5's own 5. Its ♭5 (the ♯4) leans up to 5."],
+    ["6",9,"maj","Leads to 2m. Its ♭2 leans to 2."],
+    ["3",4,"maj","Leads to 6m. Its ♭6 leans to 6."],
+    ["♭2",1,"maj","The tritone sub. Slides down a step to home."],
+    ["7",11,"maj","The far side. Every note is outside home."],
+    ["1m",0,"min","Home in minor. 3 drops to ♭3."],
+    ["1+",0,"aug","Home stretched. 5 rises to ♭6 and wants to go on."]];
+  const DIA=ROAD.map(r=>r.slice(0,3)), OUT=[];
+  const QN={maj:"major",min:"minor",dim:"dim",aug:"aug"};
+  const ALL={}; [...DIA,...OUT].forEach(([id,r,q])=>ALL[id]={id,r,q});
+  const HOMET={id:"1",r:0,q:"maj"};
+  const T={sel:["5"],drill:"auto",vary:true,play:"both",rep:1,open:1,flow:"auto"};
+  let fresh=true;
+  try{ const raw=localStorage.getItem("thb.tr2"); if(raw){ Object.assign(T,JSON.parse(raw)); fresh=false; } }catch(e){}
+  // Today's Practice "Third triad: I'm ready" already means 4 is open
+  try{ const ps=JSON.parse(localStorage.getItem("practice:state")||"null"); if(ps&&ps.set&&ps.set.third&&T.open<2){ T.open=2; if(fresh) T.sel=["5","4"]; } }catch(e){}
+  T.open=Math.max(1,Math.min(ROAD.length,T.open|0));
+  const isOpen=id=>ROAD.findIndex(r=>r[0]===id)<T.open;
+  T.sel=T.sel.filter(id=>ALL[id]&&isOpen(id));
+  const keep=()=>{ try{ localStorage.setItem("thb.tr2",JSON.stringify(T)); }catch(e){} };
+  const DRILLS=[["auto","Auto"],["arp","Blocks & arpeggios"],["voice","Voice leading"],["flow","Voice-leading flow"],["name","Name the trip"]];
+  const DHOW={auto:"Each round moves on to the next drill: blocks & arpeggios, then voice leading, then name the trip.",
+    arp:"Each triad as a chord, then its arpeggio, over home's drone.",
+    voice:"The chords move with the smallest steps. Voices that move are blue; voices that stay are gold.",
+    flow:"One unbroken melodic line through your triads: home → your triads → home, over and over, no gaps. Each triad is a run of its three notes, and the next one picks up on the nearest note, so the line glides and turns around at the top and bottom. Four variations: start on 1 or on 3, going up or down.",
+    name:"The trip plays with the numbers hidden. Name each triad in the gap, then it plays again with the answers."};
+  const PLAY=[["both","Chord + arpeggio"],["chord","Chord"],["arp","Arpeggio"]];
+  const HOME=[0,4,7];
+  const FLOWV=[["Start on 1 · up",0,1],["Start on 1 · down",0,-1],["Start on 3 · up",1,1],["Start on 3 · down",1,-1]];
+  KINDNAME.trq="Which triad?"; COLORS.trq="var(--mute)";
+  const chip=([id],i)=>{ const t=ALL[id]; return `<span class="tg${T.sel.includes(id)?" on":""}${i===T.open-1?" nw":""}" data-id="${id}">${id}<small>${QN[t.q]}</small></span>`; };
   function ui(){
-    document.getElementById("ctStageT").innerHTML=STAGES.map(([k,n])=>`<span class="tg${CT.stage===k?" on":""}" data-s="${k}">${n}</span>`).join("");
-    document.getElementById("ctHow").textContent=HOW[CT.stage];
-    document.getElementById("ctHideT").classList.toggle("on",CT.hide);
-    document.getElementById("ctRep").value=String(CT.rep);
-    const c=cellNow(), C=window.CellsPlayer;
-    document.getElementById("ctCell").innerHTML=c?`Cell: <b>${c.deg}</b>${C&&c.ix===C.thisWeek()?" (this week)":""}. Pick another in the ♪ Cells tab.`:"";
+    document.getElementById("trOpen").innerHTML=ROAD.slice(0,T.open).map(chip).join("");
+    const cur=ROAD[T.open-1], last=T.open>=ROAD.length;
+    document.getElementById("trNow").innerHTML=`<b style="color:var(--home);font-size:15px">${cur[0]}</b> ${QN[cur[2]]} · ${cur[3]}<br><span style="color:var(--mute)">Good to go when you can sing it before it plays, eyes closed, almost every time, on three different days. No rush.</span>`;
+    const go=document.getElementById("trGo"); go.style.display=last?"none":""; 
+    document.getElementById("trBack").style.display=T.open>1?"":"none";
+    document.getElementById("trNext").innerHTML=last?"That's every triad. From here, mix them.":ROAD.slice(T.open).map(r=>`<div class="lk"><b>${r[0]}</b>${r[3]}</div>`).join("");
+    document.getElementById("trN").textContent=T.sel.length?`(${T.sel.join(" · ")})`:"";
+    document.getElementById("trDrillT").innerHTML=DRILLS.map(([k,n])=>`<span class="tg${T.drill===k?" on":""}" data-d="${k}">${n}</span>`).join("");
+    document.getElementById("trHow").textContent=DHOW[T.drill];
+    const fl=document.getElementById("trFlowT"); fl.style.display=T.drill==="flow"?"":"none";
+    fl.innerHTML=[["auto","All 4, in turn"],...FLOWV.map((v,i)=>[String(i),v[0]])].map(([k,n])=>`<span class="tg${String(T.flow)===k?" on":""}" data-f="${k}">${n}</span>`).join("");
+    document.getElementById("trPlayT").innerHTML=PLAY.map(([k,n])=>`<span class="tg${T.play===k?" on":""}" data-p="${k}">${n}</span>`).join("");
+    document.getElementById("trVaryT").classList.toggle("on",T.vary);
+    document.getElementById("trRep").value=String(T.rep);
   }
   function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
-  document.getElementById("ctStageT").onclick=e=>{ const b=e.target.closest("[data-s]"); if(!b) return; CT.stage=b.dataset.s; changed(); };
-  document.getElementById("ctHideT").onclick=()=>{ CT.hide=!CT.hide; changed(); };
-  document.getElementById("ctRep").onchange=e=>{ CT.rep=+e.target.value; changed(); };
-  window.addEventListener("thb:cell",ui);
+  const toggle=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const id=b.dataset.id, i=T.sel.indexOf(id); if(i>=0) T.sel.splice(i,1); else T.sel.push(id); changed(); };
+  document.getElementById("trOpen").onclick=toggle;
+  document.getElementById("trGo").onclick=()=>{ if(T.open>=ROAD.length) return; T.open++; const id=ROAD[T.open-1][0]; if(!T.sel.includes(id)) T.sel.push(id); changed(); };
+  document.getElementById("trBack").onclick=()=>{ if(T.open<=1) return; const id=ROAD[T.open-1][0]; T.open--; T.sel=T.sel.filter(x=>x!==id); if(!T.sel.length) T.sel=[ROAD[0][0]]; changed(); };
+  document.getElementById("trDrillT").onclick=e=>{ const b=e.target.closest("[data-d]"); if(!b) return; T.drill=b.dataset.d; changed(); };
+  document.getElementById("trFlowT").onclick=e=>{ const b=e.target.closest("[data-f]"); if(!b) return; T.flow=b.dataset.f; changed(); };
+  document.getElementById("trPlayT").onclick=e=>{ const b=e.target.closest("[data-p]"); if(!b) return; T.play=b.dataset.p; changed(); };
+  document.getElementById("trVaryT").onclick=()=>{ T.vary=!T.vary; changed(); };
+  document.getElementById("trRep").onchange=e=>{ T.rep=+e.target.value; changed(); };
   ui();
 
-  const BASS=[{notes:[-12],tb:0,beats:3.6}];
-  let lastPc=null;
-  // one note over the bass: bass first, the note half a beat later, both held
-  function tone(s,where,list){
-    const pc=((s%12)+12)%12, dec=!CTONE.includes(pc), name=lab(s);
-    const base={kind:"tone",line:[{s,dec}],rhythm:[{t:.5,d:2.6}],backing:BASS,cycle,where};
-    if(CT.hide){
-      list.push(Object.assign({},base,{hideAll:true,desc:"Which number is it?",gap:true,youText:"Sing it and name it"}));
-      list.push(Object.assign({},base,{desc:`It was ${name}`,noGap:true}));
-    } else list.push(Object.assign({},base,{desc:`${name} over the bass`,gap:true,youText:`Sing the ${name} over the bass`}));
+  const pcs=t=>Q[t.q].iv.map(x=>(t.r+x)%12);
+  // close position near home's register: root between ♭5 below and ♭5 above home's 1
+  function blockNotes(t){ const r=t.r>6?t.r-12:t.r; return Q[t.q].iv.map(x=>r+x); }
+  // voice leading: one note of each pitch class, the smallest total movement from the previous chord
+  function lead(prev,t){
+    const P=pcs(t), opts=P.map(pc=>{ const o=[]; for(let s=-8;s<=20;s++) if(((s%12)+12)%12===pc) o.push(s); return o; });
+    let best=null,bc=1e9;
+    opts[0].forEach(a=>opts[1].forEach(b=>opts[2].forEach(c=>{
+      const v=[a,b,c].sort((x,y)=>x-y); if(v[2]-v[0]>12) return;
+      const cost=v.reduce((s,x,i)=>s+Math.abs(x-prev[i]),0)+Math.abs((v[0]+v[2])/2-4)*.05;   // stay near the middle
+      if(cost<bc){ bc=cost; best=v; }
+    })));
+    return best;
   }
-  // every note of a set once, in a fresh order (never the same note twice in a row across sets), each heard rep times
-  function toneSet(pcs,label,list){
-    let o=pcs.slice().sort(()=>Math.random()-.5);
-    if(o.length>1&&o[0]===lastPc) o.push(o.shift());
-    o.forEach((pc,i)=>{
-      const s=pc===0&&Math.random()<.4?12:pc;   // home sometimes up an octave: same 1, different height
-      for(let r=0;r<CT.rep;r++) tone(s,`Round ${cycle} · ${label} ${i+1}/${o.length}`,list);
-      lastPc=pc;
+  // the order of a trip: home → your triads → home, with variations so it never settles into one path
+  function trip(){
+    const s=T.sel.slice(); if(!s.length) return [];
+    if(!T.vary||s.length===1) return [s];
+    const sh=s.slice().sort(()=>Math.random()-.5), r=Math.random();
+    if(r<.45) return [sh];                                   // home → all, shuffled → home
+    if(r<.65) return [s];                                    // home → all, as picked → home
+    if(r<.85) return sh.map(x=>[x]);                         // home → A → home → B → home
+    return [sh.concat(sh.slice(0,-1).reverse())];            // home → A → B → A → home
+  }
+  const homeItem=(cyc,w,desc,v)=>({kind:"ret",triName:"1",line:(v||HOME).map(s=>({s,aw:false})),desc,chordNotes:v||[-12,-8,-5,0],chordBeats:1.5,noGap:true,cycle:cyc,where:w});
+  // Melodic voice-leading flow: one unbroken line of triad tones. Each triad is played as a 3-note run in the current direction,
+  // and the next triad starts on the tone nearest the last note (never repeating it), so the line glides from triad to triad.
+  // At the edge of the range the line turns around, so it goes up and down.
+  const FLO=-12, FHI=19;
+  const tonesOf=t=>{ const P=pcs(t), a=[]; for(let x=FLO;x<=FHI;x++) if(P.includes(((x%12)+12)%12)) a.push(x); return a; };
+  const FSTART=[{"1":-12,"-1":12},{"1":-8,"-1":16}];   // [start on 1, start on 3] x [up, down]
+  let flowN=0;
+  function flowRound(sel){
+    let vi; if(T.flow==="auto"){ vi=flowN%4; flowN++; } else vi=Math.max(0,Math.min(3,+T.flow||0));
+    const [vname,inv,d0]=FLOWV[vi], laps=3, order=[HOMET,...sel.map(id=>ALL[id])].slice(1).concat([HOMET]);
+    const W=`Round ${cycle} · ${vname} · ${["1",...sel].join(" → ")} → 1`;
+    const list=[]; let dir=d0, last=null;
+    const run=(t,startIdx)=>{ const ton=tonesOf(t), out=[]; let k=startIdx;
+      for(let n=0;n<3;n++){ out.push(ton[k]); if(n<2){ if(k+dir<0||k+dir>=ton.length) dir=-dir; k+=dir; } } return out; };
+    const push=(t,notes)=>{ last=notes[notes.length-1];
+      list.push({kind:t===HOMET?"ret":"away",triName:t.id,line:notes.map(s=>({s,aw:!HOME.includes(((s%12)+12)%12)})),noGap:true,
+        desc:`${t.id} ${QN[t.q]}: ${notes.map(lab).join(" ")}`,cycle,where:W,
+        backing:[{notes:(()=>{ let r=((t.r%12)+12)%12; if(r>0) r-=12; return Q[t.q].iv.map(x=>r+x); })(),tb:0,beats:3,vel:.2}]}); };   // a soft chord under each run, struck with its first note
+    { const ton=tonesOf(HOMET); push(HOMET,run(HOMET,Math.max(0,ton.indexOf(FSTART[inv][d0])))); }
+    const startAt=(ton,dr)=>{ let idx=-1; if(dr>0){ idx=ton.findIndex(x=>x>last); } else { for(let q=ton.length-1;q>=0;q--) if(ton[q]<last){ idx=q; break; } }
+      return (idx<0||idx+2*dr<0||idx+2*dr>=ton.length)?-1:idx; };   // a full 3-note run must fit in this direction
+    for(let l=0;l<laps;l++) order.forEach(t=>{
+      const ton=tonesOf(t); let idx=startAt(ton,dir);
+      if(idx<0){ dir=-dir; idx=startAt(ton,dir); }
+      if(idx<0){ idx=dir>0?0:ton.length-3; }
+      push(t,run(t,idx));
     });
+    return list;
   }
-  function cellShape(c,list){
-    const fw=c.pcs.slice(), bw=fw.slice().reverse();
-    const mk=(pcs,label)=>({kind:"tone",line:pcs.map(s=>({s,dec:!CTONE.includes(s)})),rhythm:[{t:.5,d:1},{t:1.5,d:1},{t:2.5,d:2}],
-      backing:[{notes:[-12],tb:0,beats:4.6}],desc:`${label}: ${pcs.map(lab).join(" ")}`,gap:true,youText:"Sing the cell back",cycle,where:`Round ${cycle} · the cell`});
-    for(let r=0;r<CT.rep;r++) list.push(mk(fw,"The cell"));
-    list.push(mk(bw,"The cell backwards"));
-  }
-  window.refillCT=function(){
+  let auto=0;
+  window.refillTR=function(){
+    if(T.drill==="flow"&&T.sel.length){ cycle++; queue.push(...flowRound(T.sel)); return; }
     cycle++;
-    const list=[];
-    list.push({kind:"global",line:CTONE.map(s=>({s})),desc:"Home: the chord, then 1-3-5",chord:true,cycle,where:`Round ${cycle} · home`});
-    const c=cellNow();
-    if(CT.stage!=="cell"||!c) toneSet(CTONE,"chord tone",list);
-    if(CT.stage!=="tones"&&c){
-      toneSet([...new Set(c.pcs)],"cell note",list);
-      cellShape(c,list);
-      for(let i=0;i<3;i++){ const L=window.cellNext&&cellNext(); if(L) list.push(...lickItems(L,cycle,i+1,3)); }
-    }
+    const list=[], legs=trip();
+    let d=T.drill; if(d==="auto"){ d=["arp","voice","name"][auto%3]; auto++; }
+    const tag=T.drill==="auto"?` · ${DRILLS.find(x=>x[0]===d)[1]}`:"";
+    list.push({kind:"global",line:HOME.map(s=>({s})),desc:"Home: the chord, then 1-3-5",chord:true,cycle,triName:"1",where:`Round ${cycle} · home${tag}`});
+    if(!legs.length){ list.push(homeItem(cycle,`Round ${cycle}`,"Pick one or more triads below")); queue.push(...list); return; }
+    const path=legs.map(l=>"1 → "+l.join(" → ")).join(" → ")+" → 1";
+    const W=`Round ${cycle} · ${path}${tag}`;
+    legs.forEach(leg=>{
+      let v=HOME.slice();
+      const items=[];
+      leg.forEach(id=>{
+        const t=ALL[id];
+        if(d==="voice"){
+          const nv=lead(v,t), moved=nv.map((x,i)=>x!==v[i]);
+          items.push({kind:"away",triName:id,line:nv.map((s,i)=>({s,aw:moved[i]})),chordNotes:nv,chordBeats:2,desc:`${id} ${QN[t.q]}: ${nv.map(lab).join(" ")}`,cycle,where:W,gap:true,youText:`Sing the moving voices`});
+          v=nv;
+        } else {
+          const n=blockNotes(t);
+          const it={kind:"away",triName:id,line:(T.play==="chord"?n:n.concat(n[0]+12)).map(s=>({s,aw:!HOME.includes(((s%12)+12)%12)})),
+            desc:`${id} ${QN[t.q]} over home: ${n.map(lab).join(" ")}`,cycle,where:W,gap:true,youText:`Sing the ${id} triad`};
+          if(T.play!=="arp"){ it.chordNotes=n; it.chordBeats=2; }
+          if(T.play==="chord") it.noLine=true;
+          for(let r=0;r<T.rep;r++) items.push(Object.assign({},it));
+        }
+      });
+      const back=d==="voice"?lead(v,HOMET):null;
+      if(d==="name"){
+        items.forEach(it=>list.push(Object.assign({},it,{kind:"trq",hideAll:true,desc:"Which triad is it?",youText:"Name it"})));
+        list.push(homeItem(cycle,W,"Home"));
+        items.forEach(it=>list.push(Object.assign({},it,{desc:`It was ${it.desc}`,noGap:true})));
+        list.push(homeItem(cycle,W,"Back home: 1-3-5"));
+      } else {
+        list.push(...items);
+        list.push(homeItem(cycle,W,back?`Back home: ${back.map(lab).join(" ")}`:"Back home: 1-3-5",back));
+      }
+    });
     queue.push(...list);
   };
 })();
 </script>
+
+
 <script src="lab.js"></script>
 </body>
 </html>

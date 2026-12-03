@@ -109,7 +109,10 @@ svg.phrase { display: block; height: auto; overflow: visible; }
 .shape.on rect { stroke: #fff; stroke-width: 3; }
 .status { font-size: 14px; color: var(--muted); line-height: 1.6; min-height: 3em; }
 .status b { color: var(--fg); }
-@media (max-width: 560px) { .rung { grid-template-columns: 1fr; } .rung .lv { padding-top: 0; } .pickrow .lbl { min-width: 100%; } }
+@media (max-width: 560px) {
+  #p-stitt.on, #p-stitt[style*="block"] { display: flex; flex-direction: column; }
+  #p-stitt > h2 { order: 0; margin-bottom: 8px; } #p-stitt > #ph-stitt { order: 1; } #p-stitt > .text { order: 2; margin-top: 14px; }
+  #p-stitt .stage > .row { position: sticky; top: 0; z-index: 5; background: var(--bg, #000); padding: 4px 0; } .rung { grid-template-columns: 1fr; } .rung .lv { padding-top: 0; } .pickrow .lbl { min-width: 100%; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
@@ -377,7 +380,7 @@ function makeView(host, opts) {
     <div class="stage">
       <div class="row">
         <button class="btn primary v-play">Play</button>
-        ${opts.picker ? '<select class="sel v-set" aria-label="Lick set"></select><select class="sel v-lick" aria-label="Lick"></select><button class="btn v-next">Next lick</button>' : ''}
+        ${opts.picker ? '<select class="sel v-set" aria-label="Lick set"></select><select class="sel v-lick" aria-label="Lick"></select><button class="btn v-prev">&#9664; Prev</button><button class="btn v-next">Next lick</button>' : ''}
         <label class="check"><input type="checkbox" class="v-loop"> Loop</label>
         <label class="check"><input type="checkbox" class="v-bass" checked> Bass</label>
         <label class="check"><input type="checkbox" class="v-chords"> Chords</label>
@@ -430,7 +433,7 @@ function makeView(host, opts) {
       if (extra > 0.5) mk('rect', { x: xOf(n.s) - R, y: yOf(n.m) - R, width: extra + 2 * R, height: 2 * R, rx: R }, g);
       else mk('circle', { cx: xOf(n.s), cy: yOf(n.m), r: R }, g);
       mk('text', { x: xOf(n.s), y: yOf(n.m) + 1, 'font-size': Math.round(R * 0.95) }, g).textContent = (sharp ? DEG_SHARP : DEG)[pcOf(n.m)];
-      g.style.cursor = 'pointer'; g.addEventListener('click', () => tapNote(i));
+      g.style.cursor = 'pointer'; g.addEventListener('pointerdown', e => { if (e.button === 0) tapNote(i); });
       return g;
     });
     // shape lane
@@ -444,7 +447,7 @@ function makeView(host, opts) {
       // clip long labels
       const cp = mk('clipPath', { id: `c${host.id}${k}` }); mk('rect', { x: x0, y: H - LANE, width: w - 4, height: LANE }, cp);
       t1.setAttribute('clip-path', `url(#c${host.id}${k})`); t2.setAttribute('clip-path', `url(#c${host.id}${k})`);
-      g.addEventListener('click', () => tapShape(k));
+      g.addEventListener('pointerdown', e => { if (e.button === 0) tapShape(k); });
       return g;
     });
   }
@@ -490,6 +493,9 @@ function makeView(host, opts) {
     const sc = q('.scroller'); if (sc.scrollWidth <= sc.clientWidth + 1) return;
     sc.scrollTo({ left: Math.max(0, xOf(P.notes[i].s) - sc.clientWidth * 0.35), behavior: 'smooth' });
   }
+  const loopBox = q('.v-loop'), loopKey = 'ha2-loop-' + host.id;
+  try { loopBox.checked = localStorage.getItem(loopKey) === '1'; } catch (e) {}
+  loopBox.addEventListener('change', () => { try { localStorage.setItem(loopKey, loopBox.checked ? '1' : '0'); } catch (e) {} });
   const playBtn = q('.v-play');
   const setPlaying = on => { playingNow = on; playBtn.textContent = on ? 'Stop' : 'Play'; };
   onStop.push(() => { setPlaying(false); els.forEach(e => e.classList.remove('on')); shapeEls.forEach(e => e.classList.remove('on')); });
@@ -507,6 +513,9 @@ function makeView(host, opts) {
     const fill = () => { lickSel.innerHTML = ''; sets[+setSel.value].licks.forEach((l, k) => { const o = document.createElement('option'); o.value = k; o.textContent = `Lick ${l.num || k + 1}`; lickSel.appendChild(o); }); };
     const load = () => { set(sets[+setSel.value].licks[+lickSel.value].phrase); try { localStorage.setItem('ha2-stitt', JSON.stringify([+setSel.value, +lickSel.value])); } catch (e) {} };
     setSel.addEventListener('change', () => { fill(); load(); }); lickSel.addEventListener('change', load);
+    q('.v-prev').addEventListener('click', () => { const was = playingNow;
+      if (+lickSel.value > 0) lickSel.value = +lickSel.value - 1; else { setSel.value = (+setSel.value - 1 + sets.length) % sets.length; fill(); lickSel.value = sets[+setSel.value].licks.length - 1; }
+      load(); if (was) play(); });
     q('.v-next').addEventListener('click', () => { const n = sets[+setSel.value].licks.length;
       if (+lickSel.value + 1 < n) lickSel.value = +lickSel.value + 1; else { setSel.value = (+setSel.value + 1) % sets.length; fill(); lickSel.value = 0; } load(); });
     let pos = [0, 0]; try { const v = JSON.parse(localStorage.getItem('ha2-stitt') || 'null'); if (v && sets[v[0]] && sets[v[0]].licks[v[1]]) pos = v; } catch (e) {}

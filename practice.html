@@ -26,6 +26,8 @@
   .cellcard .deg{font-family:Fraunces,serif;font-size:30px;font-weight:700;margin:4px 0 2px}
   .cellcard .d{color:var(--mute);font-size:13px;line-height:1.45}
   #cellBlk .hint{margin-top:8px}
+  #singBlk .deg{font-family:Fraunces,serif;font-size:20px;font-weight:700;color:var(--ink);margin:0 0 4px}
+  #silentBlk .deg{font-family:Fraunces,serif;font-size:20px;font-weight:700;color:var(--ink);margin:0 0 4px}
   #cellBlk .deg{font-family:Fraunces,serif;font-size:22px;font-weight:700;color:var(--ink);margin:0 0 3px}
   .dronebtn{margin-left:auto;height:34px;padding:0 14px;border-radius:999px;border:1px solid #5a4a33;background:#181512;color:var(--home);font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
   .dronebtn[aria-pressed=true]{background:#3a2f22;border-color:var(--home)}
@@ -91,7 +93,13 @@
   <div class="blk" id="cellBlk"><div class="hd"><span class="dotc" style="background:var(--home)"></span><span class="nm">Cell of the week</span><span class="min">any time today</span></div>
     <div class="task"><div class="deg" id="cellDeg"></div><span id="cellD"></span><div class="hint" id="cellHint"></div></div>
     <div class="row"><a href="home-base.html#home-base" id="cellGo">Hear it in Home Base →</a><button class="check" id="cellChk" type="button"></button></div></div>
+  <div class="blk" id="silentBlk"><div class="hd"><span class="dotc" style="background:#d4a5e0"></span><span class="nm">Silent head</span><span class="min">3 min · first thing</span></div>
+    <div class="task"><div class="deg" id="silentTune"></div>Before you play or listen to anything: drone on, sing home, drone <b>off</b>. Sing the whole head in silence, hearing the chords go by inside your head. At the end, sing home and turn the drone back on: <b>still home?</b> If not, note the bar where it drifted.</div>
+    <div class="row"><button class="check" id="silentChk" type="button"></button></div></div>
   <div id="blocks"></div>
+  <div class="blk" id="singBlk"><div class="hd"><span class="dotc" style="background:#8ec5e6"></span><span class="nm">Sing over the drone</span><span class="min">2 min · last thing · optional</span></div>
+    <div class="task"><div class="deg" id="singNotes"></div>Drone on, no instrument, no screen. Sing little melodies using only these notes: home, away from home, home. Nothing to get right, and it doesn't count as done or not done for the day's plan. Once a week, record one take and compare it with last week's.</div>
+    <div class="row"><button class="check" id="singChk" type="button"></button></div></div>
   <div class="total" id="total"></div>
   <div class="alldone">All blocks done. Go live your life — your ears keep working without you. ✓</div>
   <details>
@@ -151,13 +159,13 @@ const AREAS={
           "<b>Polyrhythm</b> — 3 against 2 with the metronome. Clap it, walk it, then tap one side and sing the other.",
           "<b>Metronome on 2 &amp; 4</b> — sing one of your three heads against it. Where does it want to sit?"]},
  triads:{nm:"Two triads",c:"#e9b96e",app:"Triad Home Base",href:"home-base.html",
-   tasks:["<b>Home Base · 1b (C ↔ G)</b> — Auto, just listen first, then sing each away before it plays. Feel the movement, not the names."],
-   third:["<b>Home Base · 1c (C ↔ F)</b> — the other direction: 1 stays, 3 and 5 lift. Same game, softer pull.",
-          "<b>Home Base · 1b then 1c</b> — five minutes each. Can you tell the pull (G) from the lift (F) with eyes closed?"]},
+   tasks:["<b>Home Base · Triads</b> — your open triads, Auto. Listen first, then sing each triad before it plays. Feel the movement, not the names."],
+   third:["<b>Home Base · Triads</b> — pick just the newest triad with home. Same game, new colour.",
+          "<b>Home Base · Triads</b> — pick all your open triads, Name the trip. Can you tell them apart with eyes closed?"]},
  tunes:{nm:"Tunes",c:"#8fc4a4",app:"Solo Ear",href:"solo-ear.html",
-   tasks:["<b>Billie's Bounce</b> — play over it like it's the jam. Wrong notes welcome; keep the form.",
-          "<b>There'll Never Be Another You</b> — play over it. When lost, land on a triad note and wait.",
-          "<b>Pent-Up House</b> — play over it. It's all home-and-away; lean on your two triads."]},
+   tasks:["<b>Billie's Bounce</b> — play the <b>head</b> over the track, like you're telling it to a friend. Second time, same notes, just play with the rhythm: lay back, push, leave a gap. No soloing yet.",
+          "<b>There Will Never Be Another You</b> — play the <b>head</b> over the track. Second time, keep its shape and change only a note or two. Still the tune, just your accent.",
+          "<b>Pent-Up House</b> — play the <b>head</b>. Then, while the track keeps going, answer each phrase with a single note: home. Make that one note sound like you mean it."]},
  free:{nm:"Free improv",c:"#8ec5e6",app:"Home Base drone",href:"home-base.html",
    tasks:["<b>Drone on C.</b> Only your current triads and the cell of the week ("+CELL.deg+"). Home, away from home, home. Make little melodies — nothing to get right."]}
 };
@@ -170,6 +178,9 @@ function save(){ state.at=Date.now(); try{localStorage.setItem("practice:state",
 
 /* account copy, same pattern as the rest of the Lab */
 let cloudDoc=null, cloudTimer=null;
+/* latest Baby coach note (written by Claude after a check-in) replaces the generic Baby task */
+let coachNote=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function cloudConnect(){
   try{
     if(!window.claude||!claude.use) return;
@@ -177,6 +188,7 @@ async function cloudConnect(){
     const uid=user?await user.id():null;
     if(!db||!uid) return;
     cloudDoc=db.doc("data/users/"+uid+"/practice/state/main");
+    db.doc("data/users/"+uid+"/baby/coach/now").get().then(s=>{ const c=s&&s.data&&s.data(); if(c&&c.note){ coachNote=c.note; render(); } }).catch(()=>{});
     const snap=await cloudDoc.get().catch(()=>null);
     const rv=snap&&snap.data&&snap.data()||null;
     if(rv&&rv.v){ const theirs=JSON.parse(rv.v);
@@ -211,6 +223,7 @@ function makePlan(){
 }
 function taskFor(a,slot){
   const A=AREAS[a];
+  if(a==="baby"&&coachNote) return {html:"<b>Baby</b>, from your last check-in: "+esc(coachNote),href:A.href};
   if(a==="triads"&&state.set.third){ const t=A.third[dayN%A.third.length]; return {html:t,href:A.href}; }
   const list=A.tasks, i=(dayN+slot)%list.length;
   return {html:list[i],href:A.hrefs?A.hrefs[i]:A.href};
@@ -268,7 +281,7 @@ function render(){
   for(let i=6;i>=0;i--){ const dd=state.days[dkey(new Date(Date.now()-i*DAY))], el=document.createElement("div");
     el.className="dot"+(i===0?" today":"");
     if(dd&&dd.done.every(Boolean)&&dd.done.length) el.classList.add("full");
-    else if(dd&&(dd.done.some(Boolean)||dd.cell)) el.classList.add("part");
+    else if(dd&&(dd.done.some(Boolean)||dd.cell||dd.silent||dd.sing)) el.classList.add("part");
     wk.appendChild(el); }
   // blocks
   const bl=$("blocks"); bl.innerHTML="";
@@ -290,6 +303,17 @@ function render(){
     $("cellGo").onclick=()=>{ try{localStorage.setItem("thb.tab","c");}catch(e){} };
     cb.setAttribute("aria-pressed",String(on));
     cb.onclick=()=>{ d.cell=!d.cell; d.at=Date.now(); save(); render(); }; }
+  { const TUNES=["Billie's Bounce","There Will Never Be Another You","Pent-Up House"];
+    $("silentTune").textContent=TUNES[dayN%3];
+    const on=!!d.silent, sb=$("silentChk");
+    $("silentBlk").classList.toggle("done",on); sb.textContent=on?"✓":"○";
+    sb.setAttribute("aria-label","Did the silent head today"); sb.setAttribute("aria-pressed",String(on));
+    sb.onclick=()=>{ d.silent=!d.silent; d.at=Date.now(); save(); render(); }; }
+  { $("singNotes").textContent="1 · 3 · 5"+(state.set.third?" · plus the 4 triad's notes":"")+" · plus "+CELL.deg;
+    const on=!!d.sing, gb=$("singChk");
+    $("singBlk").classList.toggle("done",on); gb.textContent=on?"✓":"○";
+    gb.setAttribute("aria-label","Sang over the drone today"); gb.setAttribute("aria-pressed",String(on));
+    gb.onclick=()=>{ d.sing=!d.sing; d.at=Date.now(); save(); render(); }; }
   $("total").textContent=(doneToday*10)+" / "+(d.plan.length*10)+" focused minutes checked off";
   document.body.classList.toggle("complete",d.done.length&&d.done.every(Boolean));
   // settings

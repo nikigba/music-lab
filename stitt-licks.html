@@ -119,7 +119,13 @@ svg.contour { display: block; width: 100%; height: auto; overflow: visible; }
 .hl { width: 22px; height: 0; border-top: 3px solid var(--half); }
 .pd { width: 14px; height: 14px; border-radius: 50%; border: 2px dashed var(--card-line); }
 
+.transport { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.transport #playBtn { flex: 1 1 auto; justify-content: center; }
 @media (max-width: 560px) {
+  .wrap > .head { order: 0; } .wrap > .transport { order: 1; } .wrap > .picker { order: 2; }
+  .wrap > .lick { order: 3; } .wrap > .status { order: 4; } .wrap > .sub { order: 5; }
+  .wrap > .controls { order: 6; } .wrap > .key { order: 7; }
+  .transport { position: sticky; top: 0; z-index: 5; background: var(--bg, #111); padding: 6px 0; }
   .lick { padding: 12px 10px; border-radius: 22px; }
   .vcell span, .seam .long { display: none; }
   .vcell { padding-left: 6px; }
@@ -185,8 +191,14 @@ svg.contour { display: block; width: 100%; height: auto; overflow: visible; }
   </div>
   <p class="sub"><span class="notes-line" id="notesLine"></span> Numbers in the circles are measured from C. The shapes underneath start hidden: listen first, guess what's in there, then tap a card to reveal it.</p>
 
-  <div class="controls">
+  <div class="transport" id="transport">
+    <button class="btn" id="prevLick" aria-label="Previous lick">&#9664; Prev</button>
     <button class="btn" id="playBtn" aria-pressed="false"><span class="dot"></span><span id="playLbl">Play lick</span></button>
+    <button class="btn" id="nextLick" aria-label="Next lick">Next &#9654;</button>
+    <label class="check"><input type="checkbox" id="loop"> Loop</label>
+  </div>
+
+  <div class="controls">
     <button class="btn" id="revealBtn">Reveal all</button>
     <button class="btn" id="droneBtn" aria-pressed="false"><span class="dot"></span><span id="droneLbl">C drone</span></button>
     <label class="ctl">Drone vol <input type="range" id="droneVol" min="0" max="100" value="10"></label>
@@ -194,7 +206,6 @@ svg.contour { display: block; width: 100%; height: auto; overflow: visible; }
     <label class="ctl">Tempo <input type="range" id="tempo" min="50" max="220" value="120"><output id="tempoOut">120</output></label>
     <label class="check"><input type="checkbox" id="swing" checked> Swing</label>
     <label class="check"><input type="checkbox" id="bass" checked> Bass</label>
-    <label class="check"><input type="checkbox" id="loop"> Loop</label>
     <label class="check"><input type="checkbox" id="vlBox" checked> Voice leading</label>
     <span class="seg" role="group" aria-label="What to hear">Hear
       <button class="btn" data-hear="lick" aria-pressed="true">Lick</button>
@@ -973,6 +984,9 @@ function buildPicks() {
     picks.appendChild(b);
   });
 }
+function stepLick(d) { const n = SETS[curSet].licks.length, k = (cur + d + n) % n; const was = playing; stopPlayback(); render(k); remember(); if (was) playLick(); }
+document.getElementById('prevLick').addEventListener('click', e => { stepLick(-1); if (e.detail) e.currentTarget.blur(); });
+document.getElementById('nextLick').addEventListener('click', e => { stepLick(1); if (e.detail) e.currentTarget.blur(); });
 function chooseSet(i, k = 0) { curSet = i; setSel.value = i; buildPicks(); render(k); }
 setSel.addEventListener('change', () => { chooseSet(+setSel.value); remember(); setSel.blur(); });
 
@@ -1013,6 +1027,8 @@ revealBtn.addEventListener('click', () => {
 const tempo = document.getElementById('tempo'), tempoOut = document.getElementById('tempoOut');
 tempo.addEventListener('input', () => tempoOut.textContent = tempo.value);
 const swingBox = document.getElementById('swing'), bassBox = document.getElementById('bass'), loopBox = document.getElementById('loop');
+try { loopBox.checked = localStorage.getItem('stitt-loop') === '1'; } catch (e) {}
+loopBox.addEventListener('change', () => { try { localStorage.setItem('stitt-loop', loopBox.checked ? '1' : '0'); } catch (e) {} });
 const playBtn = document.getElementById('playBtn');
 let timers = [], playing = false;
 

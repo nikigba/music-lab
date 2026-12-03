@@ -183,9 +183,21 @@ h1 .by { color: var(--dim); font-weight: 400; font-size: .55em; margin-left: 10p
         <button id="dirUpDown" aria-pressed="false">Up &amp; down</button>
       </div>
       <label class="check"><input type="checkbox" id="block"> Play as chord</label>
+      <label class="check"><input type="checkbox" id="bassOnly"> Bass note only</label>
       <label class="check"><input type="checkbox" id="add7"> Add 7th</label>
       <label class="check"><input type="checkbox" id="autoDrone"> Drone on with bars</label>
       <label class="check"><input type="checkbox" id="loop"> Loop</label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="metOn"> Metronome</label>
+      <span class="lbl">Clicks on</span>
+      <div class="seg" role="group" aria-label="Metronome beats" id="metBeats">
+        <button data-beat="0" aria-pressed="true">1</button>
+        <button data-beat="1" aria-pressed="true">2</button>
+        <button data-beat="2" aria-pressed="true">3</button>
+        <button data-beat="3" aria-pressed="true">4</button>
+      </div>
+      <label class="ctl">Click vol <input type="range" id="metVol" min="0" max="100" value="50"></label>
     </div>
   </div>
 
@@ -243,7 +255,7 @@ const DRONE_LOOP = 24.2548125;
 /* ---------- Tunes: chords written as numbers from the tonic ---------- */
 const BUILTIN = [
   { id: 'blues', name: '12-bar blues', by: 'jazz blues', bars:
-    '17 | 47 | 17 | 5m7 17 | 47 | #4dim7 | 17 | 67 | 2m7 | 57 | 17 67 | 2m7 57' },
+    '17 | 47 | 17 | 5m7 17 | 47 | #4dim7 | 17 | 3m7 67 | 2m7 | 57 | 17 67 | 2m7 57' },
   { id: 'pent-up-house', name: 'Pent Up House', by: 'Sonny Rollins', bars:
     '2m7 | 57 | 1maj7 | % | 2m7 | 57 | 1maj7 | % | 5m7 | 17 | 4m7 | b77 | 2m7 | 57 | 1maj7 | %' },
   { id: 'there-will-never', name: 'There Will Never Be Another You', by: 'Harry Warren · A B A C, from your iReal Pro chart', bars:
@@ -550,11 +562,15 @@ function loadPiano() {
 const keysVol = $('keysVol');
 const keysLevel = () => (keysVol.value / 100) * 1.0;
 function piano(m, t, dur) {
-  const buf = buffers[m];
-  if (!buf) return synth(m, t, dur);
-  const src = ctx.createBufferSource(); src.buffer = buf;
+  let buf = buffers[m], rate = 1;
+  if (!buf) {   // no sample for this note (some low bass notes): repitch the nearest one
+    const near = Object.keys(buffers).map(Number).sort((a, b) => Math.abs(a - m) - Math.abs(b - m))[0];
+    if (near === undefined || Math.abs(near - m) > 4) return synth(m, t, dur);
+    buf = buffers[near]; rate = Math.pow(2, (m - near) / 12);
+  }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
   const g = ctx.createGain();
-  const end = Math.min(t + dur, t + buf.duration);
+  const end = Math.min(t + dur, t + buf.duration / rate);
   const v = keysLevel();
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(v, t + 0.004);
@@ -563,6 +579,20 @@ function piano(m, t, dur) {
   src.connect(g); g.connect(master);
   src.start(t); src.stop(end + 0.02);
   live.push({ srcs: [src], g, end: end + 0.02 });
+}
+/* Metronome click: short filtered blip, higher on beat 1 */
+function click(t, accent) {
+  const v = ($('metVol').value / 100) * 0.9;
+  if (v <= 0) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), hp = ctx.createBiquadFilter();
+  o.type = 'square'; o.frequency.value = accent ? 1760 : 1175;
+  hp.type = 'bandpass'; hp.frequency.value = accent ? 2400 : 1800; hp.Q.value = 2;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(hp); hp.connect(g); g.connect(master);
+  o.start(t); o.stop(t + 0.06);
+  live.push({ srcs: [o], g });
 }
 function synth(m, t, dur) {
   const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
@@ -662,6 +692,25 @@ try { blockBox.checked = localStorage.getItem('tcm.block') === '1'; } catch (e) 
 blockBox.addEventListener('change', () => { try { localStorage.setItem('tcm.block', blockBox.checked ? '1' : '0'); } catch (e) {} });
 try { loopBox.checked = localStorage.getItem('tcm.loop') === '1'; } catch (e) {}
 loopBox.addEventListener('change', () => { try { localStorage.setItem('tcm.loop', loopBox.checked ? '1' : '0'); } catch (e) {} });
+const metOn = $('metOn'), metVol = $('metVol');
+let metBeats = [true, true, true, true];
+try {
+  metOn.checked = localStorage.getItem('tcm.met') === '1';
+  const v = localStorage.getItem('tcm.metVol'); if (v !== null) metVol.value = v;
+  const b = JSON.parse(localStorage.getItem('tcm.metBeats') || 'null'); if (Array.isArray(b) && b.length === 4) metBeats = b.map(Boolean);
+} catch (e) {}
+const metBtns = document.querySelectorAll('[data-beat]');
+const showBeats = () => metBtns.forEach(x => x.setAttribute('aria-pressed', metBeats[+x.dataset.beat]));
+showBeats();
+metBtns.forEach(x => x.addEventListener('click', () => {
+  metBeats[+x.dataset.beat] = !metBeats[+x.dataset.beat]; showBeats();
+  try { localStorage.setItem('tcm.metBeats', JSON.stringify(metBeats)); } catch (e) {}
+}));
+metOn.addEventListener('change', () => { try { localStorage.setItem('tcm.met', metOn.checked ? '1' : '0'); } catch (e) {} });
+metVol.addEventListener('input', () => { try { localStorage.setItem('tcm.metVol', metVol.value); } catch (e) {} });
+const bassBox = $('bassOnly');
+try { bassBox.checked = localStorage.getItem('tcm.bass') === '1'; } catch (e) {}
+bassBox.addEventListener('change', () => { try { localStorage.setItem('tcm.bass', bassBox.checked ? '1' : '0'); } catch (e) {} });
 document.querySelectorAll('[data-route]').forEach(b => b.addEventListener('click', () => {
   route = b.dataset.route;
   document.querySelectorAll('[data-route]').forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -712,6 +761,7 @@ function pump() {
       const e = seq.ev[seq.k++];
       seq.t += (e.b - seq.prevB) * step; seq.prevB = e.b;
       if (e.notes) e.notes.forEach(([m, d, x]) => piano(m, seq.t, d * step + x));
+      if (e.beat !== undefined && metOn.checked && metBeats[e.beat]) click(seq.t, e.beat === 0);
       if (e.ui) at(seq.t, e.ui);
       continue;
     }
@@ -734,10 +784,13 @@ function finish(tEnd) {
   });
 }
 /* One bar as events at beat positions: b = beats from the bar's start; notes = [midi, length in beats, extra seconds].
-   Every bar lasts the same: with two chords in a bar, each gets half the time. */
+   Every bar is exactly 4 beats, so bars land on the metronome: with two chords in a bar, each gets 2 beats.
+   Arpeggio notes fall on the beat grid (quarters, or eighths when there are more notes than beats). */
+const BAR = 4;
 function barEvents(bi, multi) {
   const card = cards[bi], bar = BARS[bi], ev = [];
-  const ns = 1 / bar.length;
+  const slot = BAR / bar.length, ns = slot / 4;
+  for (let k = 0; k < BAR; k++) ev.push({ b: k, beat: k });
   ev.push({ b: 0, ui: () => {
     cards.forEach(c => c.classList.remove('playing'));
     card.classList.add('playing');
@@ -745,6 +798,21 @@ function barEvents(bi, multi) {
   } });
   let b = 0;
   bar.forEach((tr, ci) => {
+    b = ci * slot;
+    if (bassBox.checked) {
+      // bass only: the chord's root, low, held for the time the triad would take
+      const m = rootMidi(tr) - 12, len = slot * 0.95;
+      ev.push({ b, ui: () => {
+        card.style.setProperty('--glow', tr.color);
+        status.innerHTML = `Bar <b>${bi + 1}</b> · <b>${numName(tr.c)}</b> (${chordName(tr)}) · bass note <b>${tr.notes[0].lab}</b> from the tonic`;
+      } });
+      ev.push({ b, notes: [[m, len, 0.5]], ui: () => {
+        card.querySelectorAll('.n.on').forEach(n => n.classList.remove('on'));
+        card.querySelectorAll(`.n[data-c="${ci}"][data-r="${tr.rootRel}"]`).forEach(n => n.classList.add('on'));
+      } });
+      lastNote = null; lastChord = null;   // switching back starts the triads fresh
+      return;
+    }
     const from = lastNote;
     const { seq: base, first } = voiced(tr);
     const notes = upDown ? base.concat(base.slice(0, -1).reverse()) : base;
@@ -765,21 +833,20 @@ function barEvents(bi, multi) {
       if ((route === 'closest' || route === 'alt') && lastChord) base.splice(0, base.length, ...closeVoicing(rootPos(tr), lastChord));
       lastChord = base.slice();
       const len = base.length;
-      ev.push({ b, notes: base.map(m => [m, ns * len, 0.3]), ui: light(base.map(relOf)) });
-      b += ns * len;
+      ev.push({ b, notes: base.map(m => [m, slot * 0.9, 0.3]), ui: light(base.map(relOf)) });
       const top = Math.max(...base);
       lastNote = { m: top, lab: relLabel(tr, top) };
     } else {
-      notes.forEach(m => { ev.push({ b, notes: [[m, 2.4, 0.4]], ui: light([relOf(m)]) }); b += ns; });
+      const gap = notes.length > 4 ? ns / 2 : ns;
+      notes.forEach(m => { ev.push({ b, notes: [[m, 2.4, 0.4]], ui: light([relOf(m)]) }); b += gap; });
       lastChord = base.slice();
       const end = notes[notes.length - 1];
       lastNote = { m: end, lab: relLabel(tr, end) };
     }
-    if (ci === bar.length - 1) b += 0.75;   // breath only between bars, not between chords in a bar
   });
-  if (multi) b += 0.25;
-  ev.push({ b, ui: () => card.style.setProperty('--glow', bar[0].color) });
-  return { ev, len: b };
+  ev.push({ b: BAR, ui: () => card.style.setProperty('--glow', bar[0].color) });
+  ev.sort((x, y) => x.b - y.b);
+  return { ev, len: BAR };
 }
 $('playAll').addEventListener('click', () => playingAll ? stopPlayback() : playMain());
 
@@ -812,9 +879,9 @@ function cardDown(e, i) {
   if (sel && i >= sel[0] && i <= sel[1]) return;            // inside the selection: leave the loop alone
   if (e.shiftKey && anchor !== null && anchor !== i) { if (selLoop) stopPlayback(); setSel(anchor, i); return; }
   clearSel();
-  anchor = i; drag = { start: i, moved: false };
+  anchor = i; drag = { start: i, moved: false, t: performance.now() };
   grid.classList.add('selecting');
-  playBars([i]);
+  // no sound yet: it plays when the finger lifts, and only for a quick tap (a press-and-hold stays silent)
 }
 document.addEventListener('pointermove', e => {
   if (!drag) return;
@@ -826,7 +893,10 @@ document.addEventListener('pointermove', e => {
     setSel(drag.start, k);
   }
 });
-['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { drag = null; grid.classList.remove('selecting'); }));
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => {
+  if (ev === 'pointerup' && drag && !drag.moved && performance.now() - drag.t < 350) playBars([drag.start]);
+  drag = null; grid.classList.remove('selecting'); }));
+grid.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerdown', e => {
   if (!sel || e.button !== 0) return;
   if (e.target.closest('.card, .controls, .pickers')) return;   // cards handle themselves; controls stay usable while looping
