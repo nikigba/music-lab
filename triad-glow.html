@@ -93,6 +93,7 @@
     </div>
     <div class="row">
       <button class="btn" id="fav">☆ Favorite</button>
+      <button class="btn" id="favOnly" title="Only your ★ favorite licks in the list, so Auto and Next stay on the licks you are working on">★ Favorites only</button>
       <button class="btn" id="listen">Auto: each lick ×2</button>
       <label class="sw"><input type="checkbox" id="allk" role="switch"> All 12 keys</label>
       <button class="btn" id="st">■</button>
@@ -106,6 +107,9 @@
       <button class="chip" data-bg="chord" aria-pressed="false">Chord</button>
       <button class="chip" data-bg="drone" aria-pressed="true">Drone</button>
       <button class="chip" data-bg="none" aria-pressed="false">Silence</button>
+    </div>
+    <div class="row">
+      <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer" title="Before every lick: just the chord for as many beats as the lick lasts, so you can sing the line before you hear it"><input type="checkbox" id="cf" style="accent-color:var(--home)"> Chord first: hear only the chord for the length of the lick, sing the line, then hear it</label>
     </div>
     <div class="row">
       <span>Background volume</span><input type="range" id="dv" min="0" max="150" step="1" value="70">
@@ -176,10 +180,11 @@ Object.keys(TRI_SETS).forEach(d => { const b = document.createElement('button');
   $('triRow').appendChild(b); });
 function rebuild(){
   // only the solos ticked in the Solos list (none ticked = all solos)
-  view = LICKS.map((l,i)=>i).filter(i => (homeF==='all'||LICKS[i].h===homeF) && (playerF==='all'||LICKS[i].p===playerF) && (!picked.size || picked.has(soloKey(LICKS[i]))) && (!triF.size || [...triF].some(d => LICKS[i].tris.has(d))));
+  view = LICKS.map((l,i)=>i).filter(i => (homeF==='all'||LICKS[i].h===homeF) && (playerF==='all'||LICKS[i].p===playerF) && (!picked.size || picked.has(soloKey(LICKS[i]))) && (!triF.size || [...triF].some(d => LICKS[i].tris.has(d))) && (!favF || !favReady() || favHas(i)));
+  if (favF && favReady() && !view.length) { favF = false; saveFavF(); favBtn(); flash('No favorites yet: tap ☆ Favorite on a lick first'); rebuild(); return; }
   if (phraseIdx != null) view = [phraseIdx];
   solosLabel();
-  $('sel').innerHTML = view.map((i,k) => `<option value="${i}">${k+1}. ${LICKS[i].p} — ${LICKS[i].t}</option>`).join('');
+  $('sel').innerHTML = view.map((i,k) => `<option value="${i}">${favHas(i) ? '★ ' : ''}${k+1}. ${LICKS[i].p} — ${LICKS[i].t}</option>`).join('');
   try { const s = localStorage.getItem('glow:sel'); if (s && view.includes(+s)) $('sel').value = s; } catch(e){}
   showMeta();
 }
@@ -395,13 +400,15 @@ async function play(){
     }
   }
   const isPhr = !!(l.ch && l.ch.length), singing = isPhr && singPass && $('sing').checked;
+  const preRoll = !isPhr && singPass && $('cf').checked;   // Chord first: the chord alone for the length of the lick, then the lick
   if (isPhr) {   // the chord name and column follow the changes, whether or not notes sound
     l.ch.forEach(([ct, r, q]) => timers.push(setTimeout(() => { if (my!==token) return; setHome(q); chordLab = chordWord(r, q, l, ct); }, Math.max(0, (lead + (ct+ph)*spb)*1000))));
     flash(singing ? 'Your turn: sing it over the chords' : 'Now hear it');
   }
-  if (bg === 'drone') droneOn(curKey); else droneOff();
+  if (preRoll) flash('Your turn: sing it over the chord');
+  if (bgDrone) droneOn(curKey); else droneOff();
   {
-    if ((bg === 'chord' || singing) && isPhr) {
+    if ((bgChord || singing) && isPhr) {
       // a phrase from Solo Ear: its own chords, each struck at its change and again every two beats
       const len = Math.max(...l.n.map(x => x[0]+x[1])) + .5;
       l.ch.forEach(([ct, r, q, dom], k) => {
@@ -412,7 +419,7 @@ async function play(){
           [q==='m'?3:4, 7, dom||q==='m'?10:11].forEach((x, i) => { let m = 48+rr+x; while (m > 62) m -= 12; while (m < 51) m += 12; piano(m, tt+.012*(i+1), dd, .3, droneBus); });
         }
       });
-    } else if (bg === 'chord') {
+    } else if (bgChord || preRoll) {
       // the home chord, soft, struck again every two beats under the whole lick (7th chord when the original was a dominant)
       const len = Math.max(...l.n.map(x => x[0]+x[1])) + 1;
       const up = l.h === 'm' ? [51,55,60] : /7$/.test(l.c) ? [52,55,58] : [52,55,60];
@@ -423,7 +430,7 @@ async function play(){
       }
     }
   }
-  const silentPass = !!(l.ch && l.ch.length) && singPass && $('sing').checked;
+  const silentPass = (!!(l.ch && l.ch.length) && singPass && $('sing').checked) || preRoll;
   l.n.forEach(([t,d,m,cr,cq]) => {
     end = Math.max(end, t+d);
     if (silentPass) return;      // sing pass: chords only, you supply the notes
@@ -440,7 +447,7 @@ async function play(){
     $('pl').classList.remove('on');
     // a Solo Ear phrase: chords first (you sing), then the real notes, then the next key
     if (silentPass) { singPass = false; play(); return; }
-    if (l.ch && l.ch.length) singPass = true;
+    if ((l.ch && l.ch.length) || $('cf').checked) singPass = true;
     // Loop lick stays on this lick; with All 12 keys on it still moves through the keys (and starts over at C)
     if ($('loop').checked) { if ($('allk').checked) { listening = true; keyIdx = (keyIdx + 1) % 12; curKey = KEYS[keyIdx]; } play(); }
     else if (listening) {
@@ -450,7 +457,7 @@ async function play(){
   }, (lead + (end+ph+(listening ? .25 : 1.5))*spb)*1000));
 }
 function next(){
-  reps = 0; keyIdx = 0; curKey = 0;
+  reps = 0; keyIdx = 0; curKey = 0; singPass = true;
   const k = view.indexOf(+$('sel').value); if (!view.length) return;
   $('sel').value = view[(k+1)%view.length]; showMeta(); try{localStorage.setItem('glow:sel',$('sel').value)}catch(e){}
   play();
@@ -460,11 +467,11 @@ $('pl').onclick = () => {
   if ($('pl').classList.contains('on') || listening) { stopAll(); droneOff(); showKey(); return; }
   // with All 12 keys switched on, Play starts the all-keys run; otherwise it plays the one lick
   listening = $('allk').checked; if (listening) { reps = 0; keyIdx = 0; curKey = 0; }
-  play();
+  singPass = true; play();
 };
 new MutationObserver(() => { $('pl').textContent = $('pl').classList.contains('on') ? '❚❚ Pause' : '▶ Play'; }).observe($('pl'), {attributes: true, attributeFilter: ['class']});
 $('nx').onclick = () => { next(); };
-$('listen').onclick = () => { if (listening && !$('allk').checked) { stopAll(); return; } $('allk').checked = false; try{localStorage.setItem('glow:allk','0')}catch(e){} listening = true; reps = 0; keyIdx = 0; curKey = 0; play(); };
+$('listen').onclick = () => { if (listening && !$('allk').checked) { stopAll(); return; } $('allk').checked = false; try{localStorage.setItem('glow:allk','0')}catch(e){} listening = true; reps = 0; keyIdx = 0; curKey = 0; singPass = true; play(); };
 function showKey(){ $('keyNow').textContent = 'Key: ' + KN[curKey] + ($('allk').checked && listening ? '  ·  ' + (keyIdx+1) + ' of 12' : ''); }
 $('dv').oninput = () => { if (droneBus) droneBus.gain.setTargetAtTime(+$('dv').value/100, actx.currentTime, .05); try{localStorage.setItem('glow:dv',$('dv').value)}catch(e){} };
 try { const v = localStorage.getItem('glow:dv'); if (v) $('dv').value = v; } catch(e){}
@@ -478,18 +485,22 @@ $('allk').onchange = () => {
 try { if (localStorage.getItem('glow:allk') === '1') $('allk').checked = true; } catch(e){}
 $('st').onclick = () => { stopAll(); droneOff(); showKey(); };
 // Under the lick: Chord (whole home triad) → Drone (root only) → Silence (hold home inside)
-let bg = 'drone';
-try { const v = localStorage.getItem('glow:bg'); if (v) bg = v; } catch(e){}
+let bgChord = false, bgDrone = true;
+try { const v = localStorage.getItem('glow:bg'); if (v) { bgChord = /chord/.test(v); bgDrone = /drone/.test(v); } } catch(e){}
+function bgUI(){ document.querySelectorAll('.chip[data-bg]').forEach(x => x.setAttribute('aria-pressed', x.dataset.bg === 'chord' ? bgChord : x.dataset.bg === 'drone' ? bgDrone : (!bgChord && !bgDrone))); }
+bgUI();
 document.querySelectorAll('.chip[data-bg]').forEach(b => {
-  b.setAttribute('aria-pressed', b.dataset.bg === bg);
   b.onclick = async () => {
-    bg = b.dataset.bg;
-    document.querySelectorAll('.chip[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    try { localStorage.setItem('glow:bg', bg); } catch(e){}
-    if (bg === 'drone') { if ($('pl').classList.contains('on') || listening) { await audio(); droneOn(curKey); } }
+    // Chord and Drone can be on together; Silence switches both off
+    if (b.dataset.bg === 'chord') bgChord = !bgChord; else if (b.dataset.bg === 'drone') bgDrone = !bgDrone; else { bgChord = false; bgDrone = false; }
+    bgUI();
+    try { localStorage.setItem('glow:bg', [bgChord && 'chord', bgDrone && 'drone'].filter(Boolean).join(',') || 'none'); } catch(e){}
+    if (bgDrone) { if ($('pl').classList.contains('on') || listening) { await audio(); droneOn(curKey); } }
     else droneOff();
   };
 });
+try { if (localStorage.getItem('glow:cf') === '1') $('cf').checked = true; } catch(e){}
+$('cf').onchange = () => { singPass = true; try { localStorage.setItem('glow:cf', $('cf').checked ? '1' : '0'); } catch(e){} };
 
 /* ---------- picture ---------- */
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -520,7 +531,7 @@ $('pv').onclick = () => step(-1);
 let flashTxt = '', flashUntil = 0;
 function flash(t){ flashTxt = t; flashUntil = performance.now() + 1600; }
 function step(dir){
-  if (!view.length) return;
+  if (!view.length) return; singPass = true;
   const k = view.indexOf(+$('sel').value);
   reps = 0; keyIdx = 0; curKey = 0;
   $('sel').value = view[(k + dir + view.length) % view.length]; showMeta();
@@ -714,6 +725,13 @@ function favOf(i){
     fam: l.h === 'm' ? 'minor' : /7$/.test(l.c) ? 'dominant' : 'major',
     notes: l.n.map(([t,d,m]) => ({ t: +(t+ph).toFixed(3), d, rel: m - 60, tri: hs.includes(((m%12)+12)%12) })) };
 }
+const favReady = () => { const F = favApi(); return !!(F && F.has); };
+const favHas = i => { const F = favApi(); return !!(F && F.has && F.has('glow-' + i + '-' + LICKS[i].b)); };
+let favF = false; try { favF = localStorage.getItem('glow:favonly') === '1'; } catch(e){}
+const saveFavF = () => { try { localStorage.setItem('glow:favonly', favF ? '1' : '0'); } catch(e){} };
+const favBtn = () => { $('favOnly').classList.toggle('on', favF); $('favOnly').setAttribute('aria-pressed', favF); };
+favBtn();
+$('favOnly').onclick = () => { favF = !favF; saveFavF(); favBtn(); stopAll(); rebuild(); if (favF && !favReady()) flash('Favorites are still loading'); if ($('allk').checked && view.length) { listening = true; play(); } };
 function favMark(){
   const F = favApi(), l = cur();
   favOn = !!(F && l && F.has(favOf(+$('sel').value).id));
@@ -722,11 +740,13 @@ function favMark(){
 function favToggle(){
   const F = favApi(); if (!F || !cur()) { flash('Favorites are still loading'); return; }
   const on = F.toggle(favOf(+$('sel').value)); favMark();
+  { const o = $('sel').selectedOptions[0]; if (o) o.textContent = o.textContent.replace(/^★ /, '') && (on ? '★ ' : '') + o.textContent.replace(/^★ /, ''); }
   flash(on ? '★ Saved to Favorite licks' : 'Removed from Favorite licks');
 }
 $('fav').onclick = favToggle;
 const _showMeta = showMeta; showMeta = function(){ _showMeta(); favMark(); };
-window.addEventListener('load', () => { favMark(); const F = favApi(); if (F && F.onChange) F.onChange(favMark); if (F && F.ready) F.ready().then(favMark).catch(() => {}); });
+window.addEventListener('load', () => { favMark(); const F = favApi(); const late = () => { favMark(); if (favF && !(listening || $('pl').classList.contains('on'))) rebuild(); };
+  if (F && F.onChange) F.onChange(favMark); if (F && F.ready) F.ready().then(late).catch(() => {}); });
 // a phrase handed over from Solo Ear (its All keys button)
 if (/^#phrase/.test(location.hash)) {
   try {
