@@ -1964,7 +1964,7 @@ favUI();
   }
   const homeItem=(cyc,w,desc,v)=>({kind:"ret",triName:"1",line:(v||HOME).map(s=>({s,aw:false})),desc,chordNotes:v||[-12,-8,-5,0],chordBeats:1.5,noGap:true,cycle:cyc,where:w});
   // Melodic voice-leading flow: one unbroken line of triad tones. Each triad is played as a 3-note run in the current direction,
-  // and the next triad starts on the tone nearest the last note (never repeating it), so the line glides from triad to triad.
+  // and the next triad starts on the tone nearest the last note. If the new triad shares that note, the line stays on it (a common tone); otherwise it steps to the nearest tone, so the line glides from triad to triad.
   // At the edge of the range the line turns around, so it goes up and down.
   const FLO=-12, FHI=19;
   const tonesOf=t=>{ const P=pcs(t), a=[]; for(let x=FLO;x<=FHI;x++) if(P.includes(((x%12)+12)%12)) a.push(x); return a; };
@@ -1982,7 +1982,7 @@ favUI();
         desc:`${t.id} ${QN[t.q]}: ${notes.map(lab).join(" ")}`,cycle,where:W,
         backing:[{notes:(()=>{ let r=((t.r%12)+12)%12; if(r>0) r-=12; return Q[t.q].iv.map(x=>r+x); })(),tb:0,beats:3,vel:.2}]}); };   // a soft chord under each run, struck with its first note
     { const ton=tonesOf(HOMET); push(HOMET,run(HOMET,Math.max(0,ton.indexOf(FSTART[inv][d0])))); }
-    const startAt=(ton,dr)=>{ let idx=-1; if(dr>0){ idx=ton.findIndex(x=>x>last); } else { for(let q=ton.length-1;q>=0;q--) if(ton[q]<last){ idx=q; break; } }
+    const startAt=(ton,dr)=>{ let idx=-1; if(dr>0){ idx=ton.findIndex(x=>x>=last); } else { for(let q=ton.length-1;q>=0;q--) if(ton[q]<=last){ idx=q; break; } }
       return (idx<0||idx+2*dr<0||idx+2*dr>=ton.length)?-1:idx; };   // a full 3-note run must fit in this direction
     for(let l=0;l<laps;l++) order.forEach(t=>{
       const ton=tonesOf(t); let idx=startAt(ton,dir);
