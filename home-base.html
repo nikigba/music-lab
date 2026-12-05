@@ -139,7 +139,6 @@
   .keytag{text-align:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:6px;min-height:15px}
   .keytag b{color:var(--home);font-weight:600}
 </style>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -258,6 +257,8 @@
       <div class="grp">Your triads · tap as many as you like</div>
       <div class="trg" id="trOpen"></div>
       <div class="how" style="font-size:12.5px">A triad's name is the number of its root over home, so 5 is the major triad on 5. Pick 4 and 5 and every trip goes home → 4 → 5 → home, or a variation of it.</div>
+      <div class="grp">Chord volume</div>
+      <div id="trCv"></div>
       <div class="grp">Now exploring</div>
       <div class="how" id="trNow" style="font-size:13px"></div>
       <div class="toggles"><span class="tg" id="trGo">✓ Good to go · open the next triad</span><span class="tg" id="trBack" style="opacity:.6">Step back</span></div>
@@ -578,7 +579,10 @@ let glowIt=null;
     let root=pcs[0]; for(const c of pcs){ const iv=pcs.map(x=>((x-c)+12)%12); if(iv.some(x=>x===3||x===4)&&iv.some(x=>x>=6&&x<=8)){ root=c; break; } }
     if(rp!==undefined&&pcs.includes(rp)) root=rp;
     const tag=/^[b#]?\d{1,2}$/.test(id)?id:"";
-    if(pcs.slice().sort().join()!==cur.pcs.slice().sort().join()){ cur={pcs,col,root,tag}; glowB={}; mem={}; lastK=null; trail=[]; } else { cur.col=col; cur.root=root; cur.tag=tag; }
+    // the middle group is the triad in close position next to home (its root within a tritone of home's 1, as the chords are voiced);
+    // lines in a lower or higher register light the groups below or above it
+    const gr=root>6?root-12:root;
+    if(pcs.slice().sort().join()!==cur.pcs.slice().sort().join()){ cur={pcs,col,root:gr,tag}; glowB={}; mem={}; lastK=null; trail=[]; } else { cur.col=col; cur.root=gr; cur.tag=tag; }
   }
   function hit(m,it){
     setTriad(it);
@@ -589,6 +593,8 @@ let glowIt=null;
   }
   function frame(now){
     if(!on) return; const dt=Math.min(.05,(now-prev)/1000); prev=now; T+=dt; if(!W) size();
+    if(!playing) pend.length=0;
+    else if(ctx&&pend.length){ const ct=ctx.currentTime; for(let i=0;i<pend.length;){ if(pend[i].t<=ct){ const p=pend.splice(i,1)[0]; hit(p.rel,p.it); } else i++; } }
     const tc=hex(cur.col); for(let i=0;i<3;i++) shown[i]+=(tc[i]-shown[i])*Math.min(1,dt*5);
     g.fillStyle="#1b1610"; g.fillRect(0,0,W,H);
     const ton=tonesOf(), r0=step()*.42;
@@ -603,7 +609,7 @@ let glowIt=null;
   }
   function set(v){ if(!v&&stage.classList.contains("fs")) fs(false); on=v; stage.classList.toggle("glow",on); btn.setAttribute("aria-pressed",String(on)); btn.textContent=on?"◐ Back":"◐ Glow view";
     try{localStorage.setItem("thb.glow",on?"1":"0")}catch(e){}
-    cancelAnimationFrame(raf); if(on){ glowB={}; mem={}; trail=[]; requestAnimationFrame(()=>{ size(); prev=performance.now(); raf=requestAnimationFrame(frame); }); } }
+    cancelAnimationFrame(raf); if(on){ glowB={}; mem={}; trail=[]; pend.length=0; requestAnimationFrame(()=>{ size(); prev=performance.now(); raf=requestAnimationFrame(frame); }); } }
   btn.onclick=()=>set(!on);
   const fsb=$("fsBtn"), wrap=$("glowWrap");
   function fs(v){ stage.classList.toggle("fs",v); fsb.textContent=v?"✕":"⛶";
@@ -614,7 +620,9 @@ let glowIt=null;
   addEventListener("resize",()=>{ if(on) size(); });
   // every note Home Base plays lights its circle at the moment it sounds
   const origNote=note;
-  note=function(m,t,dur,vel){ origNote(m,t,dur,vel===undefined?1:vel); if(on&&!REC&&ctx&&glowIt){ const it=glowIt, rel=m-base(curKey); setTimeout(()=>hit(rel,it),Math.max(0,(t-ctx.currentTime)*1000)); } };
+  // hits wait for the audio clock, not the wall clock, so Pause (which suspends the audio) freezes the circles too
+  const pend=[];
+  note=function(m,t,dur,vel){ origNote(m,t,dur,vel===undefined?1:vel); if(on&&!REC&&ctx&&glowIt) pend.push({t,rel:m-base(curKey),it:glowIt}); };
   try{ if(localStorage.getItem("thb.glow")==="1") set(true); }catch(e){}
 })();
 // remember the tempo between visits
@@ -1478,7 +1486,8 @@ function scheduleItem(it,t0){
   if(it.preGap){ uiEvents.push({time:t,type:"you",pre:true,it}); t+=it.preGap*(60/tempoEff()); }
   if(it.chord||it.chordNotes){   // chordNotes: semitones from home's 1 (C ↔ G uses it for the G chord and voicings)
     const beat=60/tempoEff(), cb=it.chordBeats||2;
-    chord((it.chordNotes||[-12,-8,-5,0]).map(x=>b+x),t,beat*cb);
+    const cm=window.chordMul?window.chordMul(it):1;
+    if(cm>0) chord((it.chordNotes||[-12,-8,-5,0]).map(x=>b+x),t,beat*cb,.62*cm);
     uiEvents.push({time:t,type:"line",it,hl:-1});
     t+=beat*(cb+.5);
   }
@@ -1492,7 +1501,8 @@ function scheduleItem(it,t0){
   }
   if(!(it.chord||it.chordNotes)) uiEvents.push({time:t,type:"line",it,hl:-1});
   // backing: chords under a line, at beats from its start (the V → I licks)
-  (it.backing||[]).forEach(c=>chord(c.notes.map(x=>b+x),t+c.tb*nt.beat,c.beats*nt.beat,c.vel));
+  { const cm=window.chordMul?window.chordMul(it):1;
+    if(cm>0) (it.backing||[]).forEach(c=>chord(c.notes.map(x=>b+x),t+c.tb*nt.beat,c.beats*nt.beat,(c.vel||.62)*cm)); }
   glowIt=it;
   if(!it.noLine) it.line.forEach((x,i)=>{
     note(b+x.s,t+nt.times[i],nt.durs[i],x.dec?1.05:.95);
@@ -1874,9 +1884,10 @@ favUI();
   const QN={maj:"major",min:"minor",dim:"dim",aug:"aug"};
   const ALL={}; [...DIA,...OUT].forEach(([id,r,q])=>ALL[id]={id,r,q});
   const HOMET={id:"1",r:0,q:"maj"};
-  const T={sel:["5"],drill:"auto",vary:true,play:"both",rep:1,open:1,flow:"auto"};
+  const T={sel:["5"],drill:"auto",vary:true,play:"both",rep:1,open:1,flow:"auto",cv:{}};   // cv: chord volume per triad, % (100 = as before)
   let fresh=true;
   try{ const raw=localStorage.getItem("thb.tr2"); if(raw){ Object.assign(T,JSON.parse(raw)); fresh=false; } }catch(e){}
+  if(!T.cv||typeof T.cv!=="object") T.cv={};
   // Today's Practice "Third triad: I'm ready" already means 4 is open
   try{ const ps=JSON.parse(localStorage.getItem("practice:state")||"null"); if(ps&&ps.set&&ps.set.third&&T.open<2){ T.open=2; if(fresh) T.sel=["5","4"]; } }catch(e){}
   T.open=Math.max(1,Math.min(ROAD.length,T.open|0));
@@ -1901,6 +1912,7 @@ favUI();
     const go=document.getElementById("trGo"); go.style.display=last?"none":""; 
     document.getElementById("trBack").style.display=T.open>1?"":"none";
     document.getElementById("trNext").innerHTML=last?"That's every triad. From here, mix them.":ROAD.slice(T.open).map(r=>`<div class="lk"><b>${r[0]}</b>${r[3]}</div>`).join("");
+    { const v=T.cv.all==null?100:T.cv.all; document.getElementById("trCv").innerHTML=`<div class="row" style="margin:4px 0"><label>All chords</label><input type="range" data-cv="all" min="0" max="150" value="${v}"><output>${v}</output></div>`; }
     document.getElementById("trN").textContent=T.sel.length?`(${T.sel.join(" · ")})`:"";
     document.getElementById("trDrillT").innerHTML=DRILLS.map(([k,n])=>`<span class="tg${T.drill===k?" on":""}" data-d="${k}">${n}</span>`).join("");
     document.getElementById("trHow").textContent=DHOW[T.drill];
@@ -1913,6 +1925,9 @@ favUI();
   function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
   const toggle=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const id=b.dataset.id, i=T.sel.indexOf(id); if(i>=0) T.sel.splice(i,1); else T.sel.push(id); changed(); };
   document.getElementById("trOpen").onclick=toggle;
+  // one chord volume for every triad (the chord struck with it, and the soft chord under its runs); read when a line is scheduled
+  document.getElementById("trCv").oninput=e=>{ const r=e.target.closest("[data-cv]"); if(!r) return; T.cv[r.dataset.cv]=+r.value; r.nextElementSibling.textContent=r.value; keep(); };
+  window.chordMul=it=>{ if(document.body.dataset.mode!=="tr"||!it) return 1; const v=T.cv.all; return v==null?1:v/100; };
   document.getElementById("trGo").onclick=()=>{ if(T.open>=ROAD.length) return; T.open++; const id=ROAD[T.open-1][0]; if(!T.sel.includes(id)) T.sel.push(id); changed(); };
   document.getElementById("trBack").onclick=()=>{ if(T.open<=1) return; const id=ROAD[T.open-1][0]; T.open--; T.sel=T.sel.filter(x=>x!==id); if(!T.sel.length) T.sel=[ROAD[0][0]]; changed(); };
   document.getElementById("trDrillT").onclick=e=>{ const b=e.target.closest("[data-d]"); if(!b) return; T.drill=b.dataset.d; changed(); };
@@ -1931,7 +1946,8 @@ favUI();
     let best=null,bc=1e9;
     opts[0].forEach(a=>opts[1].forEach(b=>opts[2].forEach(c=>{
       const v=[a,b,c].sort((x,y)=>x-y); if(v[2]-v[0]>12) return;
-      const cost=v.reduce((s,x,i)=>s+Math.abs(x-prev[i]),0)+Math.abs((v[0]+v[2])/2-4)*.05;   // stay near the middle
+      const mx=Math.max(...v.map((x,i)=>Math.abs(x-prev[i])));
+      const cost=v.reduce((s,x,i)=>s+Math.abs(x-prev[i]),0)+Math.abs((v[0]+v[2])/2-4)*.05+(mx>3?100+mx:0);   // no voice moves more than 3 half steps (a larger leap only if nothing else fits); stay near the middle
       if(cost<bc){ bc=cost; best=v; }
     })));
     return best;
@@ -1962,7 +1978,7 @@ favUI();
     const run=(t,startIdx)=>{ const ton=tonesOf(t), out=[]; let k=startIdx;
       for(let n=0;n<3;n++){ out.push(ton[k]); if(n<2){ if(k+dir<0||k+dir>=ton.length) dir=-dir; k+=dir; } } return out; };
     const push=(t,notes)=>{ last=notes[notes.length-1];
-      list.push({kind:t===HOMET?"ret":"away",triName:t.id,line:notes.map(s=>({s,aw:!HOME.includes(((s%12)+12)%12)})),noGap:true,
+      list.push({kind:t===HOMET?"ret":"away",triName:t.id,flow:true,line:notes.map(s=>({s,aw:!HOME.includes(((s%12)+12)%12)})),noGap:true,
         desc:`${t.id} ${QN[t.q]}: ${notes.map(lab).join(" ")}`,cycle,where:W,
         backing:[{notes:(()=>{ let r=((t.r%12)+12)%12; if(r>0) r-=12; return Q[t.q].iv.map(x=>r+x); })(),tb:0,beats:3,vel:.2}]}); };   // a soft chord under each run, struck with its first note
     { const ton=tonesOf(HOMET); push(HOMET,run(HOMET,Math.max(0,ton.indexOf(FSTART[inv][d0])))); }
