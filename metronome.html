@@ -494,7 +494,7 @@
     $('#status').textContent = ''; $('#tstrip').classList.remove('on'); showLive();
     try { wake && wake.release(); } catch (e) {} wake = null;
   }
-  const toggle = () => (R ? stop() : start());
+  const toggle = () => (window.Groove && window.Groove.on ? window.Groove.toggle() : R ? stop() : start());
 
   function schedule() {
     if (!R) return;
@@ -883,5 +883,6 @@
 })();
 </script>
 <script src="lab.js"></script>
+<script src="groove.js"></script>
 </body>
 </html>

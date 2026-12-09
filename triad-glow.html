@@ -50,6 +50,7 @@
   .sw input:checked{background:#3a2f22;border-color:var(--home)}
   .sw input:checked::after{transform:translateX(18px);background:var(--home)}
 </style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -96,6 +97,7 @@
       <button class="btn" id="favOnly" title="Only your ★ favorite licks in the list, so Auto and Next stay on the licks you are working on">★ Favorites only</button>
       <button class="btn" id="listen">Auto: each lick ×2</button>
       <label class="sw"><input type="checkbox" id="allk" role="switch"> All 12 keys</label>
+      <label class="sw"><input type="checkbox" id="rndk" role="switch"> Random order</label>
       <button class="btn" id="st">■</button>
       <button class="btn" id="fs">⛶ Full screen</button>
     </div>
@@ -226,7 +228,7 @@ $('solosDone').onclick = () => { $('solosPanel').style.display = 'none'; };
 $('solosClear').onclick = () => { picked.clear(); $('q').value = ''; renderSolos(); solosChanged(); };
 $('q').oninput = renderSolos;
 $('player').onchange = () => { playerF = $('player').value; stopAll(); rebuild(); if ($('allk').checked) { listening = true; play(); } };
-$('sel').onchange = () => { stopAll(); keyIdx = 0; curKey = 0; if ($('keyNow')) $('keyNow').textContent = 'Key: C'; showMeta(); if ($('allk').checked) { listening = true; play(); } try{localStorage.setItem('glow:sel',$('sel').value)}catch(e){} };
+$('sel').onchange = () => { stopAll(); keyIdx = 0; curKey = 0; reshuf(); if ($('keyNow')) $('keyNow').textContent = 'Key: C'; showMeta(); if ($('allk').checked) { listening = true; play(); } try{localStorage.setItem('glow:sel',$('sel').value)}catch(e){} };
 function cur(){ return LICKS[+$('sel').value]; }
 function showMeta(){
   const l = cur(); if (!l) { $('meta').textContent = 'No licks for this filter.'; return; }
@@ -313,6 +315,8 @@ document.querySelectorAll('.chip[data-sl]').forEach(b => {
 /* ---------- audio (same piano as the other Music Lab apps) ---------- */
 let actx, master, live = [], timers = [], token = 0, loadP = null, listening = false, reps = 0, keyIdx = 0, curKey = 0;
 const KEYS = [0,5,10,3,8,1,6,11,4,9,2,7], KN = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+let ORD = KEYS.slice();   // key order for "All 12 keys": round the 4ths, or shuffled (C first, then the other 11 in random order, no repeats)
+function reshuf() { ORD = KEYS.slice(); if (!$('rndk') || !$('rndk').checked) return; const r = KEYS.slice(1); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } ORD = [0].concat(r); }
 const SAMPLE_KEYS = Object.keys(PIANO).map(Number).sort((a,b)=>a-b), buffers = {};
 const b64 = url => { const bin = atob(url.slice(url.indexOf(',')+1)), u8 = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); return u8.buffer; };
 function audio(){
@@ -449,15 +453,15 @@ async function play(){
     if (silentPass) { singPass = false; play(); return; }
     if ((l.ch && l.ch.length) || $('cf').checked) singPass = true;
     // Loop lick stays on this lick; with All 12 keys on it still moves through the keys (and starts over at C)
-    if ($('loop').checked) { if ($('allk').checked) { listening = true; keyIdx = (keyIdx + 1) % 12; curKey = KEYS[keyIdx]; } play(); }
+    if ($('loop').checked) { if ($('allk').checked) { listening = true; keyIdx = (keyIdx + 1) % 12; curKey = ORD[keyIdx]; if (keyIdx === 0) reshuf(); } play(); }
     else if (listening) {
-      if ($('allk').checked) { if (++keyIdx < 12) { curKey = KEYS[keyIdx]; play(); } else next(); }
+      if ($('allk').checked) { if (++keyIdx < 12) { curKey = ORD[keyIdx]; play(); } else next(); }
       else if (++reps < 2) play(); else next();
     }
   }, (lead + (end+ph+(listening ? .25 : 1.5))*spb)*1000));
 }
 function next(){
-  reps = 0; keyIdx = 0; curKey = 0; singPass = true;
+  reps = 0; keyIdx = 0; curKey = 0; reshuf(); singPass = true;
   const k = view.indexOf(+$('sel').value); if (!view.length) return;
   $('sel').value = view[(k+1)%view.length]; showMeta(); try{localStorage.setItem('glow:sel',$('sel').value)}catch(e){}
   play();
@@ -466,21 +470,23 @@ function next(){
 $('pl').onclick = () => {
   if ($('pl').classList.contains('on') || listening) { stopAll(); droneOff(); showKey(); return; }
   // with All 12 keys switched on, Play starts the all-keys run; otherwise it plays the one lick
-  listening = $('allk').checked; if (listening) { reps = 0; keyIdx = 0; curKey = 0; }
+  listening = $('allk').checked; if (listening) { reps = 0; keyIdx = 0; curKey = 0; reshuf(); }
   singPass = true; play();
 };
 new MutationObserver(() => { $('pl').textContent = $('pl').classList.contains('on') ? '❚❚ Pause' : '▶ Play'; }).observe($('pl'), {attributes: true, attributeFilter: ['class']});
 $('nx').onclick = () => { next(); };
-$('listen').onclick = () => { if (listening && !$('allk').checked) { stopAll(); return; } $('allk').checked = false; try{localStorage.setItem('glow:allk','0')}catch(e){} listening = true; reps = 0; keyIdx = 0; curKey = 0; singPass = true; play(); };
+$('listen').onclick = () => { if (listening && !$('allk').checked) { stopAll(); return; } $('allk').checked = false; try{localStorage.setItem('glow:allk','0')}catch(e){} listening = true; reps = 0; keyIdx = 0; curKey = 0; reshuf(); singPass = true; play(); };
 function showKey(){ $('keyNow').textContent = 'Key: ' + KN[curKey] + ($('allk').checked && listening ? '  ·  ' + (keyIdx+1) + ' of 12' : ''); }
 $('dv').oninput = () => { if (droneBus) droneBus.gain.setTargetAtTime(+$('dv').value/100, actx.currentTime, .05); try{localStorage.setItem('glow:dv',$('dv').value)}catch(e){} };
 try { const v = localStorage.getItem('glow:dv'); if (v) $('dv').value = v; } catch(e){}
 // All 12 keys: switching it on starts playing right away and keeps going (every key, then the next lick) until switched off
 $('allk').onchange = () => {
   try { localStorage.setItem('glow:allk', $('allk').checked ? '1' : '0'); } catch(e){}
-  if ($('allk').checked) { listening = true; reps = 0; keyIdx = 0; curKey = 0; play(); }
+  if ($('allk').checked) { listening = true; reps = 0; keyIdx = 0; curKey = 0; reshuf(); play(); }
   else { stopAll(); showKey(); }
 };
+$('rndk').onchange = () => { try { localStorage.setItem('glow:rndk', $('rndk').checked ? '1' : '0'); } catch(e){} reshuf(); };
+try { if (localStorage.getItem('glow:rndk') === '1') { $('rndk').checked = true; reshuf(); } } catch(e){}
 // remembered between sessions (browsers need a tap before sound, so press Play to start)
 try { if (localStorage.getItem('glow:allk') === '1') $('allk').checked = true; } catch(e){}
 $('st').onclick = () => { stopAll(); droneOff(); showKey(); };
@@ -533,7 +539,7 @@ function flash(t){ flashTxt = t; flashUntil = performance.now() + 1600; }
 function step(dir){
   if (!view.length) return; singPass = true;
   const k = view.indexOf(+$('sel').value);
-  reps = 0; keyIdx = 0; curKey = 0;
+  reps = 0; keyIdx = 0; curKey = 0; reshuf();
   $('sel').value = view[(k + dir + view.length) % view.length]; showMeta();
   try { localStorage.setItem('glow:sel', $('sel').value); } catch(e){}
   if ($('allk').checked) listening = true;

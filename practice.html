@@ -82,6 +82,7 @@
   .lk .deg span.hid{color:transparent;background:#221d19}
   .lk .nt{color:var(--dim);font-size:12.5px;line-height:1.4;margin-top:4px}
 </style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -89,14 +90,14 @@
   <div class="topline"><h1>Today's Practice</h1><span class="streak" id="streak"></span><button class="dronebtn" id="droneBtn" type="button" aria-pressed="false">♪ Drone on C</button></div>
   <p class="sub" id="dateline"></p>
   <div class="banner" id="banner"></div>
-  <div class="blk" id="cellBlk"><div class="hd"><span class="dotc" style="background:var(--home)"></span><span class="nm">Cell of the week</span><span class="min">any time today</span></div>
+  <div class="blk" id="cellBlk"><div class="hd"><span class="dotc" style="background:var(--home)"></span><span class="nm">Cell of the week</span><span class="min">step 1 · warm up by listening</span></div>
     <div class="task"><div class="deg" id="cellDeg"></div><span id="cellD"></span><div class="hint" id="cellHint"></div></div>
     <div class="row"><a href="home-base.html#home-base" id="cellGo">Hear it in Home Base →</a><button class="check" id="cellChk" type="button"></button></div></div>
-  <div class="blk" id="silentBlk"><div class="hd"><span class="dotc" style="background:#d4a5e0"></span><span class="nm">Silent head</span><span class="min">3 min · first thing</span></div>
+  <div class="blk" id="silentBlk" hidden style="display:none"><div class="hd"><span class="dotc" style="background:#d4a5e0"></span><span class="nm">Silent head</span><span class="min">3 min · first thing</span></div>
     <div class="task"><div class="deg" id="silentTune"></div>Before you play or listen to anything: drone on, sing home, drone <b>off</b>. Sing the whole head in silence, hearing the chords go by inside your head. At the end, sing home and turn the drone back on: <b>still home?</b> If not, note the bar where it drifted.</div>
     <div class="row"><button class="check" id="silentChk" type="button"></button></div></div>
   <div id="blocks"></div>
-  <div class="blk" id="singBlk"><div class="hd"><span class="dotc" style="background:#8ec5e6"></span><span class="nm">Sing over the drone</span><span class="min">2 min · last thing · optional</span></div>
+  <div class="blk" id="singBlk"><div class="hd"><span class="dotc" style="background:#8ec5e6"></span><span class="nm">Sing over the drone</span><span class="min" id="singStep">2 min · optional</span></div>
     <div class="task"><div class="deg" id="singNotes"></div>Drone on, no instrument, no screen. Sing little melodies using only these notes: home, away from home, home. Nothing to get right, and it doesn't count as done or not done for the day's plan. Once a week, record one take and compare it with last week's.</div>
     <div class="row"><button class="check" id="singChk" type="button"></button></div></div>
   <div class="total" id="total"></div>
@@ -168,7 +169,10 @@ const AREAS={
  free:{nm:"Free improv",c:"#8ec5e6",app:"Home Base drone",href:"home-base.html",
    tasks:["<b>Drone on C.</b> Only your current triads and the cell of the week ("+CELL.deg+"). Home, away from home, home. Make little melodies — nothing to get right."]}
 };
-const ORDER=["baby","ear","rhythm","triads","tunes","free"];
+/* listening first (cell, then triads, ear), then body, tunes, and play to finish */
+const ORDER=["triads","ear","rhythm","baby","tunes","free"];
+/* on a tie in minutes, the earlier one here sits out */
+const SITS=["ear","tunes","free","triads","rhythm","baby"];
 
 /* ---------- state ---------- */
 let state={days:{},set:{n:5,third:false},at:0};
@@ -213,14 +217,18 @@ function makePlan(){
   if(y) y.plan.forEach((a,j)=>{ if(!y.done[j]&&!skipped.includes(a)) skipped.push(a); });
   let areas=[...ORDER];
   // fewer blocks than areas: the area practiced most this week sits out (never Baby, never one skipped yesterday)
-  while(areas.length>n){ const drop=areas.filter(a=>a!=="baby"&&!skipped.includes(a)).sort((a,b)=>minutes7(b)-minutes7(a))[0]; if(!drop) break; areas=areas.filter(a=>a!==drop); }
+  while(areas.length>n){ const drop=areas.filter(a=>a!=="baby"&&!skipped.includes(a)).sort((a,b)=>minutes7(b)-minutes7(a)||SITS.indexOf(a)-SITS.indexOf(b))[0]; if(!drop) break; areas=areas.filter(a=>a!==drop); }
   // skipped areas first, rest in order
   areas.sort((a,b)=>(skipped.includes(b)?1:0)-(skipped.includes(a)?1:0));
   // more blocks than areas: the most neglected area gets a second block
   while(areas.length<n){ const worst=ORDER.filter(a=>areas.filter(x=>x===a).length<2).sort((a,b)=>minutes7(a)-minutes7(b))[0]; if(!worst) break; areas.push(worst); }
   return {plan:areas,skipped};
 }
-function taskFor(a,slot){
+/* the silent-head check closes the Baby block: same three tunes, same inner singing */
+const TUNES=["Billie's Bounce","There Will Never Be Another You","Pent-Up House"];
+const SILENT_END=()=>"<br><br><b>Close it silently:</b> drone on, sing home, drone <b>off</b>. Sing the whole head of <b>"+TUNES[dayN%3]+"</b> in silence, hearing the chords go by inside your head. Then sing home and turn the drone back on: <b>still home?</b> If not, note the bar where it drifted.";
+function taskFor(a,slot){ const t=taskFor0(a,slot); if(a==="baby") t.html+=SILENT_END(); return t; }
+function taskFor0(a,slot){
   const A=AREAS[a];
   if(a==="baby"&&coachNote) return {html:"<b>Baby</b>, from your last check-in: "+esc(coachNote),href:A.href};
   if(a==="triads"&&state.set.third){ const t=A.third[dayN%A.third.length]; return {html:t,href:A.href}; }
@@ -232,9 +240,9 @@ const LAB_URL="https://claude.ai/artifact/UwAj6f8fmZgHbjyfUqemrP";
 function hrefOf(h){ const tag=h.replace(/\.html$/,''); return tag==="solo-ear"?LAB_URL+"#solo-ear":h+"#"+tag; }
 function ensureToday(){
   // a plan made before Baby joined, with nothing checked yet, is remade
-  const old=state.days[today]; if(old&&!old.done.some(Boolean)&&!old.cell&&!old.plan.includes("baby")) delete state.days[today];
+  const old=state.days[today]; if(old&&!old.done.some(Boolean)&&!old.cell&&(!old.plan.includes("baby")||old.o!==3)) delete state.days[today];
   if(!state.days[today]||state.days[today].plan.length!==(+state.set.n||5)+( +state.set.n===6?0:0)){
-    if(!state.days[today]){ const {plan}=makePlan(); state.days[today]={at:Date.now(),plan,done:plan.map(()=>false)}; save(); }
+    if(!state.days[today]){ const {plan}=makePlan(); state.days[today]={at:Date.now(),o:3,plan,done:plan.map(()=>false)}; save(); }
   }
 }
 
@@ -288,7 +296,7 @@ function render(){
     const A=AREAS[a], t=taskFor(a,i), done=d.done[i];
     const el=document.createElement("div"); el.className="blk"+(done?" done":"");
     const timing=tBlk===i&&tPhase?(tPhase==="break"?"☕ "+fmt(tLeft):"● "+fmt(tLeft)):"▶ 10:00";
-    el.innerHTML=`<div class="hd"><span class="dotc" style="background:${A.c}"></span><span class="nm">${A.nm}</span><span class="min">block ${i+1}</span></div>
+    el.innerHTML=`<div class="hd"><span class="dotc" style="background:${A.c}"></span><span class="nm">${A.nm}</span><span class="min">step ${i+2}</span></div>
       <div class="task">${t.html}</div>
       <div class="row"><a href="${hrefOf(t.href)}"${/^https:/.test(hrefOf(t.href))?' target="_blank" rel="noopener"':''}>Open ${A.app}</a>
         <button class="timer${tBlk===i&&tPhase?(tPhase==="break"?" break":" running"):""}" data-i="${i}">${timing}</button>
@@ -302,12 +310,13 @@ function render(){
     $("cellGo").onclick=()=>{ try{localStorage.setItem("thb.tab","c");}catch(e){} };
     cb.setAttribute("aria-pressed",String(on));
     cb.onclick=()=>{ d.cell=!d.cell; d.at=Date.now(); save(); render(); }; }
-  { const TUNES=["Billie's Bounce","There Will Never Be Another You","Pent-Up House"];
+  { 
     $("silentTune").textContent=TUNES[dayN%3];
     const on=!!d.silent, sb=$("silentChk");
     $("silentBlk").classList.toggle("done",on); sb.textContent=on?"✓":"○";
     sb.setAttribute("aria-label","Did the silent head today"); sb.setAttribute("aria-pressed",String(on));
     sb.onclick=()=>{ d.silent=!d.silent; d.at=Date.now(); save(); render(); }; }
+  $("singStep").textContent="step "+(d.plan.length+2)+" · 2 min · optional";
   { $("singNotes").textContent="1 · 3 · 5"+(state.set.third?" · plus the 4 triad's notes":"")+" · plus "+CELL.deg;
     const on=!!d.sing, gb=$("singChk");
     $("singBlk").classList.toggle("done",on); gb.textContent=on?"✓":"○";
