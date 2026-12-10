@@ -21,6 +21,7 @@
   #night #nPads{flex:1;display:flex;gap:10px;min-height:120px}
   #night #nPads button{flex:1;border:2px solid #2b2113;border-radius:22px;background:#070503;color:#5e4a26;font:700 18px Fraunces,Georgia,serif;touch-action:none}
   #night #nPads button.hit{background:#1a1409}
+  #night #nPads button.lit{background:#3a2c14;border-color:#b58f4a;color:#e0b56a}
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
   </style>`);
 
@@ -34,7 +35,7 @@
       <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
     <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
-    <button class="nb" id="nGo">Start</button>
+    <div class="nrow"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button></div>
   </div>`);
 
   /* ---------- sound, vibration, timing ---------- */
@@ -53,9 +54,12 @@
   }
   const click = (t, accent) => tone(t, 'sine', accent ? 2000 : 1500, accent ? .6 : .5, .05);
   const wood = t => { tone(t, 'triangle', 392, .5, .09); tone(t, 'sine', 784, .12, .09); };
+  const padL = t => { tone(t, 'triangle', 196, .75, .2); tone(t, 'sine', 98, .4, .2); };   // low thump = left pad
+  const padR = t => { tone(t, 'sine', 784, .5, .14); tone(t, 'sine', 1568, .14, .14); };   // bright ping = right pad
   const at = (t, fn) => { const g = gen; setTimeout(() => { if (g === gen) fn(); }, Math.max(0, (t - ctx.currentTime - lag()) * 1000)); };   // run when it is heard
   const buzz = (t, ms) => { if (S.buzz === 'off' || !navigator.vibrate) return; at(t, () => navigator.vibrate(ms)); };
   const say = (now, sub, score) => { if (now != null) $('#nNow').textContent = now; if (sub != null) $('#nSub').textContent = sub; if (score != null) $('#nScore').textContent = score; };
+  const flash = (t, sel) => at(t, () => { const p = $(sel); p.classList.add('lit'); setTimeout(() => p.classList.remove('lit'), 180); });
   const ms = x => Math.round(x * 1000);
   const sgn = x => (x > 0 ? '+' : '') + x;
   const rnd = a => a[Math.floor(Math.random() * a.length)];
@@ -130,12 +134,24 @@
   }
 
   /* ---------- 3 against 2 ---------- */
-  function gamePoly() {
-    const spb = 60 / S.bpm, T = 2 * spb;   // one cycle: 2 steady beats against 3 evenly spaced notes
+  function gamePoly(demo) {
+    const spb = 60 / (demo ? Math.min(S.bpm, 60) : S.bpm), T = 2 * spb;   // one cycle: 2 steady beats against 3 evenly spaced notes
     return {
-      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null,
+      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null, demo: !!demo,
       step(t) {
         const c = this.i++;
+        const quiet = (x, a) => tone(x, 'sine', a ? 2000 : 1500, .12, .05);   // metronome sits low in the background
+        if (demo) {   // "Show me how": pads light where you should tap
+          if (c === 0) { quiet(t, true); quiet(t + spb, false); buzz(t, 30); at(t, () => say('Watch', 'Count in: 1, 2', '')); return T; }
+          if (c > 8) { at(t, () => say('Now you try', 'Press Start. Left thumb taps 2, right thumb taps 3, in the same places', '')); return null; }
+          const D2 = [t, t + spb], D3 = [t, t + T / 3, t + 2 * T / 3];
+          D2.forEach((x, n) => { quiet(x, n === 0); padL(x); flash(x, '#nPadL'); });
+          D3.forEach(x => { padR(x); flash(x, '#nPadR'); });
+          if (S.buzz !== 'off') buzz(t, 30);
+          if (c === 1) at(t, () => say('Tap when a pad lights', 'Left: 2 taps, steady. Right: 3 taps, evenly spread. Both land together on 1', ''));
+          if (c === 5) at(t, () => say('Both thumbs together', 'Feel how the 3 taps squeeze in between the 2', ''));
+          return T;
+        }
         if (c < 2) {   // count-in: four beats
           click(t, c === 0); click(t + spb, false); if (c === 0) { buzz(t, 30); at(t, () => say('Count in', 'Left thumb = 2 notes, right thumb = 3 notes', '')); }
           return T;
@@ -164,7 +180,7 @@
   }
 
   /* ---------- engine ---------- */
-  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: gamePoly };
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), demo: () => gamePoly(true) };
   function pump() {
     if (!R) return;
     while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
@@ -172,8 +188,8 @@
       R.nextT = d == null ? null : R.nextT + d;
     }
   }
-  function begin() {
-    gen++; audio(); R = GAMES[S.game](); R.sound = S.sound;
+  function begin(g) {
+    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound;
     timer = setInterval(pump, 25); pump();
     $('#nGo').textContent = 'Stop';
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
@@ -197,7 +213,7 @@
     if (!R) return;
     const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
     const t = heard - lag();
-    if (S.game === 'poly') R.taps.push({ t, side });
+    if (S.game === 'poly') { R.taps.push({ t, side }); if (R.demo) (side === 'R' ? padR : padL)(ctx.currentTime); }
     else if (S.game === 'vanish') R.taps.push(t);
     else if (R.onTap) R.onTap(t);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
@@ -224,6 +240,7 @@
     $('#nTempoRow').style.display = S.game === 'guess' ? 'none' : '';
     $('#nBars').style.display = S.game === 'vanish' ? '' : 'none';
     $('#nPadR').style.display = S.game === 'poly' ? '' : 'none';
+    $('#nShow').style.display = S.game === 'poly' ? '' : 'none';
     $('#nPadL').textContent = S.game === 'poly' ? 'Left · 2' : 'Tap';
     $('#nPadR').textContent = 'Right · 3';
   }
@@ -234,6 +251,7 @@
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());
+  $('#nShow').onclick = () => { if (R) stop(); begin('demo'); };
   function open() {
     if ($('#play') && $('#play').classList.contains('on')) $('#play').click();
     if (window.Groove && window.Groove.on && $('#grooveBtn')) $('#grooveBtn').click();
