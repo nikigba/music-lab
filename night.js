@@ -1,0 +1,245 @@
+/* Night mode: a black screen, optional vibration, and three games that train your sense of time without an instrument.
+   Vanishing beat · Tempo guess · 3 against 2 */
+(function () {
+  const $ = s => document.querySelector(s);
+  const KEY = 'lab:night';
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+  #nightBtn[aria-pressed=true]{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
+  #night{position:fixed;inset:0;z-index:99999;background:#000;color:#8a6d3b;display:flex;flex-direction:column;gap:10px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #night[hidden]{display:none!important}
+  #night .nrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #night .nb,#night .nseg button{border:1px solid #2b2113;background:#050403;color:#8a6d3b;border-radius:10px;min-height:40px;min-width:40px;padding:0 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+  #night .nseg{display:inline-flex;gap:4px;flex-wrap:wrap}
+  #night .nseg button[aria-pressed=true]{background:#1a1409;color:#b58f4a;border-color:#4a3920}
+  #night #nBpm{min-width:70px;text-align:center;font:700 20px Fraunces,Georgia,serif;color:#a98445}
+  #night #nNow{text-align:center;font:700 30px Fraunces,Georgia,serif;color:#b58f4a;min-height:40px;margin-top:6px}
+  #night #nSub{text-align:center;font-size:14px;color:#6f5830;min-height:36px;line-height:1.4}
+  #night #nScore{text-align:center;font-size:17px;font-weight:600;color:#a98445;min-height:48px;line-height:1.4}
+  #night #nPads{flex:1;display:flex;gap:10px;min-height:120px}
+  #night #nPads button{flex:1;border:2px solid #2b2113;border-radius:22px;background:#070503;color:#5e4a26;font:700 18px Fraunces,Georgia,serif;touch-action:none}
+  #night #nPads button.hit{background:#1a1409}
+  #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
+  </style>`);
+
+  $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden>
+    <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
+      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button></div></div>
+    <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
+      <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
+    <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
+      <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
+    <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
+    <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
+    <button class="nb" id="nGo">Start</button>
+  </div>`);
+
+  /* ---------- sound, vibration, timing ---------- */
+  let ctx = null, bus = null, R = null, timer = null, wake = null, gen = 0;
+  function audio() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== 'running') ctx.resume();
+    bus = ctx.createGain(); bus.gain.value = S.sound ? 1 : 0; bus.connect(ctx.destination);
+  }
+  const latCal = () => { try { const g = JSON.parse(localStorage.getItem('lab:groove') || '{}'); return g.cal ? g.lat : null; } catch (e) { return null; } };
+  const lag = () => { const c = latCal(); return c != null ? c : (ctx.outputLatency || ctx.baseLatency || 0); };
+  function tone(t, type, f, v, len) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + .002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + .02);
+  }
+  const click = (t, accent) => tone(t, 'sine', accent ? 2000 : 1500, accent ? .6 : .5, .05);
+  const wood = t => { tone(t, 'triangle', 392, .5, .09); tone(t, 'sine', 784, .12, .09); };
+  const at = (t, fn) => { const g = gen; setTimeout(() => { if (g === gen) fn(); }, Math.max(0, (t - ctx.currentTime - lag()) * 1000)); };   // run when it is heard
+  const buzz = (t, ms) => { if (S.buzz === 'off' || !navigator.vibrate) return; at(t, () => navigator.vibrate(ms)); };
+  const say = (now, sub, score) => { if (now != null) $('#nNow').textContent = now; if (sub != null) $('#nSub').textContent = sub; if (score != null) $('#nScore').textContent = score; };
+  const ms = x => Math.round(x * 1000);
+  const sgn = x => (x > 0 ? '+' : '') + x;
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+
+  /* ---------- vanishing beat ---------- */
+  function gameVanish() {
+    const spb = 60 / S.bpm, L = 4 * S.bars;
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], sil: null,
+      step(t) {
+        const i = this.i++, pos = i % 4;
+        if (i < 4) {   // one bar of count-in
+          click(t, pos === 0); if (pos === 0) buzz(t, 30);
+          if (i === 0) at(t, () => say('Count in', 'Listen to the beat', ''));
+        } else {
+          const j = i - 4, cyc = Math.floor(j / L), phase = cyc % 2, k = j % L;
+          if (phase === 0) {
+            click(t, pos === 0); if (pos === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, pos === 0 ? 30 : 15);
+            if (k === 0) at(t, () => say('Listen', 'Keep the beat in your body', null));
+          } else {
+            if (k === 0) { this.sil = { t0: t, targets: [], j0: j }; at(t, () => say('Silent', 'Tap on every beat. Keep the tempo in your head', '')); }
+            this.sil.targets.push(t);
+            if (k === L - 1) { const s = this.sil; at(t + spb * .6, () => this.judge(s)); }
+          }
+        }
+        return spb;
+      },
+      judge(s) {
+        const taps = this.taps.filter(x => x > s.t0 - spb * .45 && x < s.targets[s.targets.length - 1] + spb * .6);
+        const errs = [];
+        s.targets.forEach(g => { let best = null; taps.forEach(x => { const e = x - g; if (Math.abs(e) < spb * .45 && (best === null || Math.abs(e) < Math.abs(best))) best = e; }); if (best !== null) errs.push(best); });
+        if (errs.length < s.targets.length / 2) { say(null, null, 'Tap on every beat while it is silent. Not enough taps that time.'); return; }
+        const avg = ms(errs.reduce((a, b) => a + b, 0) / errs.length), last = ms(errs[errs.length - 1]), first = ms(errs[0]);
+        const drift = last - first;
+        const way = Math.abs(last) < 25 ? 'right on the beat' : `${Math.abs(last)} ms ${last > 0 ? 'late' : 'early'}`;
+        say(null, null, `${errs.length} of ${s.targets.length} taps. By the end you were ${way}. ${Math.abs(drift) < 25 ? 'Steady.' : drift > 0 ? 'You slowed down over the silence.' : 'You sped up over the silence.'}`);
+      }
+    };
+  }
+
+  /* ---------- tempo guess ---------- */
+  let lastGuess = 0;
+  function gameGuess() {
+    let T; do T = 60 + 2 * Math.floor(Math.random() * 41); while (Math.abs(T - lastGuess) < 12); lastGuess = T;
+    const spb = 60 / T;
+    return {
+      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], tapFrom: null, done: false,
+      step(t) {
+        const i = this.i++;
+        if (i >= 8) return null;
+        click(t, i % 4 === 0); if (i % 4 === 0) buzz(t, 30); else if (S.buzz === 'all') buzz(t, 15);
+        if (i === 0) at(t, () => say('Listen', 'Take in the tempo: 8 beats', ''));
+        if (i === 7) { this.tapFrom = t + spb * .5; at(t + spb * .5, () => say('Your turn', 'Tap 8 beats at the same tempo. No click', null)); at(t + 14, () => this.check()); }
+        return spb;
+      },
+      onTap(t) {
+        if (this.tapFrom == null || t < this.tapFrom || this.done) return;
+        this.taps.push(t);
+        if (this.taps.length >= 8) this.check();
+      },
+      check() {
+        if (this.done || R !== this) return; this.done = true;
+        const t = this.taps;
+        if (t.length < 4) { say('Not enough taps', 'Starting a new tempo', ''); const g = gen; setTimeout(() => { if (g === gen) again(); }, 2000); return; }
+        const iv = t.slice(1).map((x, k) => x - t[k]).sort((a, b) => a - b), med = iv[Math.floor(iv.length / 2)];
+        const bpm = Math.round(60 / med), err = Math.round((bpm - this.T) / this.T * 100);
+        say('You tapped ' + bpm, `The tempo was ${this.T}. ` + (Math.abs(err) <= 3 ? 'Very close.' : `${Math.abs(err)}% too ${err > 0 ? 'fast' : 'slow'}.`), '');
+        if (Math.abs(err) <= 3) buzz(ctx.currentTime + .05, 60);
+        const g2 = gen; setTimeout(() => { if (g2 === gen) again(); }, 3500);
+      }
+    };
+  }
+
+  /* ---------- 3 against 2 ---------- */
+  function gamePoly() {
+    const spb = 60 / S.bpm, T = 2 * spb;   // one cycle: 2 steady beats against 3 evenly spaced notes
+    return {
+      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null,
+      step(t) {
+        const c = this.i++;
+        if (c < 2) {   // count-in: four beats
+          click(t, c === 0); click(t + spb, false); if (c === 0) { buzz(t, 30); at(t, () => say('Count in', 'Left thumb = 2 notes, right thumb = 3 notes', '')); }
+          return T;
+        }
+        const k = c - 2, phase = Math.floor(k / 4) % 3, w = k % 4;
+        const L2 = [t, t + spb], L3 = [t, t + T / 3, t + 2 * T / 3];
+        if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
+        if (phase === 0) L3.forEach(x => wood(x));
+        if (w === 0) {
+          at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], phase === 0 ? '' : null));
+          if (phase === 1) this.res = { t0: t, L: [], R: [] };
+        }
+        if (phase > 0) { this.res.L.push(...L2); this.res.R.push(...L3); }
+        if (phase === 2 && w === 3) { const r = this.res; at(t + T + .15, () => this.judge(r)); }
+        return T;
+      },
+      judge(r) {
+        const win = { L: this.spb * .3, R: this.T / 3 * .3 };
+        const score = side => { const taps = this.taps.filter(x => x.side === side).map(x => x.t); let hit = 0;
+          r[side].forEach(g => { let bi = -1; taps.forEach((x, n) => { if (Math.abs(x - g) < win[side] && (bi < 0 || Math.abs(x - g) < Math.abs(taps[bi] - g))) bi = n; }); if (bi >= 0) { hit++; taps[bi] = -9; } }); return hit; };
+        const l = score('L'), rr = score('R');
+        say(null, null, `Left (2): ${l} of ${r.L.length}. Right (3): ${rr} of ${r.R.length}.`);
+        this.taps = [];
+      }
+    };
+  }
+
+  /* ---------- engine ---------- */
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: gamePoly };
+  function pump() {
+    if (!R) return;
+    while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
+      const d = R.step(R.nextT);
+      R.nextT = d == null ? null : R.nextT + d;
+    }
+  }
+  function begin() {
+    gen++; audio(); R = GAMES[S.game](); R.sound = S.sound;
+    timer = setInterval(pump, 25); pump();
+    $('#nGo').textContent = 'Stop';
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
+  }
+  function again() { if (!R) return; gen++; clearInterval(timer); const g = S.game; R = null; if (g === S.game && !$('#night').hidden) { begin(); } }
+  function stop() {
+    gen++; clearInterval(timer); timer = null; R = null;
+    try { bus && bus.disconnect(); } catch (e) {}
+    try { wake && wake.release(); } catch (e) {} wake = null;
+    $('#nGo').textContent = 'Start';
+    say(...GAME_TXT[S.game], '');
+  }
+  const GAME_TXT = {
+    vanish: ['Vanishing beat', 'The click plays, then goes silent. Keep tapping every beat, and see how far you drift'],
+    guess: ['Tempo guess', 'It plays 8 beats. Then you tap the same tempo with no click'],
+    poly: ['3 against 2', 'Left thumb taps 2 evenly, right thumb taps 3 evenly. Both land together on beat 1']
+  };
+
+  /* ---------- taps ---------- */
+  function tap(ev, side) {
+    if (!R) return;
+    const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
+    const t = heard - lag();
+    if (S.game === 'poly') R.taps.push({ t, side });
+    else if (S.game === 'vanish') R.taps.push(t);
+    else if (R.onTap) R.onTap(t);
+    const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
+  }
+  $('#nPadL').addEventListener('pointerdown', e => { e.preventDefault(); tap(e, 'L'); });
+  $('#nPadR').addEventListener('pointerdown', e => { e.preventDefault(); tap(e, 'R'); });
+  document.addEventListener('keydown', e => {
+    if ($('#night').hidden) return;
+    if (e.code === 'Escape') { close(); return; }
+    if (['Space', 'KeyF', 'KeyJ', 'KeyT', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'KeyF' || e.code === 'Space' || e.code === 'KeyT') tap(e, 'L'); else if (e.code === 'KeyJ') tap(e, 'R');
+    }
+  }, true);
+
+  /* ---------- UI ---------- */
+  function paint() {
+    document.querySelectorAll('#nGame button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.game));
+    document.querySelectorAll('#nSound button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.sound ? '1' : '0')));
+    document.querySelectorAll('#nBuzz button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.buzz));
+    document.querySelectorAll('#nBars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.bars)));
+    $('#nBpm').textContent = S.bpm + ' bpm';
+    $('#nTempoRow').style.display = S.game === 'guess' ? 'none' : '';
+    $('#nBars').style.display = S.game === 'vanish' ? '' : 'none';
+    $('#nPadR').style.display = S.game === 'poly' ? '' : 'none';
+    $('#nPadL').textContent = S.game === 'poly' ? 'Left · 2' : 'Tap';
+    $('#nPadR').textContent = 'Right · 3';
+  }
+  document.querySelectorAll('#nGame button').forEach(b => b.onclick = () => { S.game = b.dataset.v; save(); if (R) stop(); paint(); say(...GAME_TXT[S.game], ''); });
+  document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
+  document.querySelectorAll('#nBuzz button').forEach(b => b.onclick = () => { S.buzz = b.dataset.v; save(); paint(); if (S.buzz !== 'off' && navigator.vibrate) navigator.vibrate(30); });
+  document.querySelectorAll('#nBars button').forEach(b => b.onclick = () => { S.bars = +b.dataset.v; save(); if (R) { stop(); } paint(); });
+  const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
+  $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
+  $('#nGo').onclick = () => (R ? stop() : begin());
+  function open() {
+    if ($('#play') && $('#play').classList.contains('on')) $('#play').click();
+    if (window.Groove && window.Groove.on && $('#grooveBtn')) $('#grooveBtn').click();
+    $('#night').hidden = false; $('#nightBtn').setAttribute('aria-pressed', 'true'); paint(); say(...GAME_TXT[S.game], '');
+  }
+  function close() { stop(); $('#night').hidden = true; $('#nightBtn').setAttribute('aria-pressed', 'false'); }
+  $('#nightBtn').onclick = open; $('#nX').onclick = close;
+  window.NightMode = { open, close };
+})();

@@ -2,7 +2,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:groove';
-  const S = Object.assign({ levels: true, level: 1, vanish: true, echo: true, click: '24', ride: true, swing: 62, judge: true, lat: 0, cal: false, bop: false, bopWho: ['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie'] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ levels: true, level: 1, vanish: true, echo: true, click: '24', ride: true, swing: 62, judge: true, lat: 0, cal: false, bop: false, play: false, bopWho: ['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie'] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.calV !== 2) { S.cal = false; S.lat = 0; S.calV = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   // each level takes one more crutch away. drop = the backing goes silent on your turn
@@ -14,6 +14,16 @@
     { name: 'Click every 2 bars, silence on your turn', click: '8', ride: true, drop: true },
     { name: 'No ride, you hold the time', click: '8', ride: false, drop: true }];
   const lv = () => LEVELS[S.level - 1];
+  // steps 4 and 5: a reminder to pick up the instrument, and one twist to try
+  const NOTES = ['one note: home', 'one note: the 3rd (a chord tone)', 'one note: the 5th', 'one note you choose, the same all the way'];
+  const TWISTS = ['Shift it one beat later.', 'Shift it one beat earlier.', 'Change the note each time you play it.', 'Play only the first half.', 'Play only the second half.', 'Add one extra note in the biggest gap.', 'End it one note early.'];
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+  function playPrompt() {
+    R.round = (R.round || 0) + 1;
+    let tw = null;
+    if (R.round > 2 && Math.random() < .75) { do tw = rnd(TWISTS); while (tw === R.lastTw && TWISTS.length > 1); R.lastTw = tw; }
+    return 'Pick up your instrument. Play that rhythm on ' + rnd(NOTES) + '.' + (tw ? ' Twist: ' + tw : '');
+  }
   const bpm = () => +$('#bpm').textContent || 100;
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -50,6 +60,7 @@
     <div class="lane" id="lane"></div>
     <button id="pad">Tap here (or F / J)</button>
     <div class="gsub" id="gScore" aria-live="polite" style="margin-top:8px"></div>
+    <div class="gsub" id="gPlay" aria-live="polite" style="color:var(--acc);font-size:15px;font-weight:600;min-height:46px;margin-top:6px"></div>
     <div class="card" style="margin-top:14px">
       ${sw('levels', 'Levels', 'Pass 3 to go up. 2 misses restart the round')}
       <div class="gman">${sw('echo', 'Echo game', 'It plays one bar, you tap it back')}
@@ -59,6 +70,7 @@
       </div><div class="row"><span class="lab">Swing <span id="gSw"></span></span><input class="vol" type="range" id="gSwing" min="50" max="72" aria-label="Swing"></div>
       ${sw('bop', 'Bebop legends', 'Rhythms only from these players. Level 1 stays easy')}
       <div class="row" id="gBopWho" hidden style="flex-wrap:wrap;gap:6px">${['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie', 'Bud Powell', 'Fats Navarro'].map(n => `<button class="chip" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
+      ${sw('play', 'Play it & change it', 'After you tap, a reminder to play the rhythm on your instrument, with a twist. Adds a bar of backing')}
       <div class="gman">${sw('judge', 'Early / late feedback', 'Green is in the pocket, red is off')}</div>
       <div class="row"><span class="lab">Tap timing<small id="gCalTxt"></small></span><button class="chip" id="gCal">Calibrate</button></div>
     </div></div>`);
@@ -204,12 +216,12 @@
         else if (c === '8' && i % 2 === 0) clk(at(3));
       }
       if (echo) {
-        R.phase = (phase + 1) % 3;
+        R.phase = (phase + 1) % (S.play ? 4 : 3);
         if (phase === 0) {
           R.phrase = R.again || pick(); R.again = null; b.role = 'call'; b.from = R.phrase.from;
           R.phrase.n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
         } else if (phase === 1) { b.role = 'answer'; b.phrase = R.phrase; b.targets = R.phrase.n.map(x => ({ t: at(swung(x)) })); }
-        else b.role = 'rest';
+        else { b.role = 'rest'; if (S.play && phase === 2) R.playTxt = playPrompt(); }
       } else {
         R.phase = 0;
         // free tapping: any swung 8th is a fair target
@@ -223,9 +235,10 @@
   function draw(b) {
     if (b.role === 'rest') $('#head')?.remove();   // keep your taps on screen next to the answer
     else $('#lane').innerHTML = [0, 1, 2, 3].map(k => `<i class="bl" style="left:${k * 23.5 + 3}%"></i>`).join('') + '<i class="head" id="head"></i>';
-    const name = { count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: 'Breathe' }[b.role];
+    const name = { count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
     $('#gNow').textContent = name;
-    $('#gSub').textContent = b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? 'Compare your dots with the circles' : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
+    $('#gPlay').textContent = b.role === 'rest' && S.play && R.playTxt ? R.playTxt : '';
+    $('#gSub').textContent = b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
   }
   function finish(b) {
     if (b.role !== 'answer' && b.role !== 'play') return;
@@ -289,7 +302,7 @@
     clearInterval(timer); cancelAnimationFrame(raf); bus.disconnect(); R = null;
     try { wake && wake.release(); } catch (e) {} wake = null;
     $('#play').textContent = 'Start'; $('#play').classList.remove('on');
-    $('#gNow').textContent = 'Step on every beat'; $('#gSub').textContent = 'Press Start. One bar of count-in.'; $('#lane').innerHTML = '';
+    $('#gNow').textContent = 'Step on every beat'; $('#gSub').textContent = 'Press Start. One bar of count-in.'; $('#lane').innerHTML = ''; $('#gPlay').textContent = '';
   }
   function endCal() {
     const a = R.cal.slice().sort((p, q) => p - q); stop();
