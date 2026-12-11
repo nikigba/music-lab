@@ -1,0 +1,313 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Today's Quiz</title>
+<style>
+:root{color-scheme:dark;--bg:#14110f;--fg:#f1e8d8;--muted:#a79a85;--dim:#6f6454;--line:#2f2820;--panel:#1c1713;--gold:#e9b96e;--good:#8fc4a4;--bad:#e0715a;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);padding:64px max(16px,env(safe-area-inset-left)) 60px;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:26px;margin:4px 0 0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px;line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.btn{border:1px solid var(--line);background:#241d17;color:var(--fg);border-radius:12px;min-height:46px;padding:0 16px;font:600 15px var(--font);cursor:pointer}
+.btn.pri{background:var(--gold);color:#1a1209;border-color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dots{display:flex;gap:5px}
+.dot{width:12px;height:12px;border-radius:50%;background:#2a221a;border:1px solid #3a3025}
+.dot.on{border-color:var(--gold)}.dot.ok{background:var(--good);border-color:var(--good)}.dot.no{background:var(--bad);border-color:var(--bad)}.dot.boss{border-radius:3px}
+.lives{font-size:20px;letter-spacing:2px;color:var(--bad)}
+.lives .off{color:#3a2b25}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:#2a221a;color:var(--gold)}
+.tag.boss{background:var(--bad);color:#1a0d09}.tag.again{background:#25322b;color:var(--good)}
+.prompt{font-size:19px;line-height:1.4;margin:10px 0 4px}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.opt{display:flex;gap:8px}
+.opt .pick{flex:1;text-align:left;min-height:52px;border:2px solid var(--line);background:#1f1914;color:var(--fg);border-radius:14px;padding:8px 14px;font:600 16px var(--font);cursor:pointer}
+.opt .pick.right{border-color:var(--good);background:#1d2b23}
+.opt .pick.wrong{border-color:var(--bad);background:#2d1a15}
+.opt .pl{min-width:52px;border:1px solid var(--line);background:#241d17;color:var(--gold);border-radius:14px;font-size:18px;cursor:pointer}
+.fb{min-height:44px;margin-top:10px;font-size:15px;line-height:1.5}
+.fb b.g{color:var(--good)}.fb b.b{color:var(--bad)}
+.pad{width:100%;min-height:150px;border:2px solid #4a3920;border-radius:22px;background:#1a1409;color:var(--gold);font:700 20px var(--font);touch-action:none;margin-top:10px}
+.pad.hit{background:#3a2c14}
+.big{font-size:44px;font-weight:800;color:var(--gold);letter-spacing:-.02em}
+.stars{font-size:34px;color:var(--gold);letter-spacing:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--muted)}
+.up{color:var(--good)}.dn{color:var(--bad)}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+.shake{animation:shake .35s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+a.lnk{color:var(--gold)}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
+</head><body><div class="wrap" id="app"></div>
+<script src="piano.js"></script><script src="drone.js"></script><script src="baby-tunes.js"></script>
+<script>
+/* Today's Quiz: 8 questions + a boss, built from what Today's Practice says you did.
+   Types: far (how far from home), iiv (name the V triad), cell (name the cell), next (which bar comes next), tap (echo a rhythm).
+   Saves to localStorage: quiz:hist (results), quiz:missed (questions to bring back). */
+const $=(s,r)=>(r||document).querySelector(s);
+const DAY=864e5;
+const dkey=d=>{const x=d||new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+function rngOf(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const shuffle=(r,a)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+/* ---------- audio ---------- */
+const DRONE_LOOP=24.2548125;
+let ctx,master,buffers={},pianoLoad=null,droneBuf=null,droneStart=0,droneLoad=null,drone=null,voices=[];
+function audio(){
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    master=ctx.createGain();master.gain.value=.9;const comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.25;master.connect(comp);comp.connect(ctx.destination);}
+  if(ctx.state==='suspended')ctx.resume();loadPiano();loadDrone();return ctx;
+}
+function b64(url){const bin=atob(url.slice(url.indexOf(',')+1));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;}
+function loadPiano(){if(pianoLoad)return pianoLoad;pianoLoad=Promise.all(Object.entries(PIANO).map(([m,u])=>new Promise(res=>ctx.decodeAudioData(b64(u),b=>{buffers[m]=b;res();},()=>res()))));return pianoLoad;}
+function loadDrone(){if(droneLoad)return droneLoad;droneLoad=new Promise(res=>ctx.decodeAudioData(b64(DRONE_URL),b=>{droneBuf=b;const d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.002)i++;droneStart=i/b.sampleRate;res();},()=>res()));return droneLoad;}
+async function droneOn(){
+  if(drone)return;audio();const g=ctx.createGain();g.gain.value=0;drone={g,src:null};await loadDrone();
+  if(!drone||drone.g!==g||!droneBuf)return;const s=ctx.createBufferSource();s.buffer=droneBuf;s.loop=true;s.loopStart=droneStart;s.loopEnd=droneStart+DRONE_LOOP;
+  s.connect(g);g.connect(master);s.start(ctx.currentTime,droneStart);g.gain.linearRampToValueAtTime(.3,ctx.currentTime+1);drone.src=s;
+}
+function droneOff(){if(!drone)return;const{g,src}=drone;const t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.3);if(src)src.stop(t+.35);drone=null;}
+function tone(t,type,f,v,len){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(master);o.start(t);o.stop(t+len+.02);}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function piano(m,t,dur,v=1){
+  let buf=buffers[m],rate=1;
+  if(!buf){const ks=Object.keys(buffers).map(Number);if(!ks.length){tone(t,'triangle',hz(m),.25*v,dur);return;}
+    const n=ks.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a);buf=buffers[n];rate=Math.pow(2,(m-n)/12);}
+  const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=ctx.createGain();
+  const end=Math.max(t+.3,Math.min(t+dur,t+buf.duration/rate));
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.setValueAtTime(v,end-.25);g.gain.linearRampToValueAtTime(.0001,end);
+  s.connect(g);g.connect(master);s.start(t);s.stop(end+.02);voices.push({s,g});
+}
+function stopAll(){if(!ctx)return;const t=ctx.currentTime;voices.forEach(({s,g})=>{try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.05);s.stop(t+.08);}catch(e){}});voices=[];timers.forEach(clearTimeout);timers=[];}
+let timers=[];const later=(sec,fn)=>{timers.push(setTimeout(fn,Math.max(0,sec*1000)));};
+const quiet=(t,a)=>tone(t,'sine',a?2000:1500,.12,.05);
+const wood=t=>{tone(t,'triangle',392,.6,.09);tone(t,'sine',784,.16,.09);};
+const ping=t=>{tone(t,'sine',784,.45,.16);tone(t,'sine',1568,.12,.16);};
+const sfxRight=()=>{audio();const t=ctx.currentTime+.02;tone(t,'sine',659,.35,.18);tone(t+.1,'sine',988,.35,.3);};
+const sfxWrong=()=>{audio();const t=ctx.currentTime+.02;tone(t,'triangle',165,.5,.3);tone(t+.12,'triangle',139,.4,.35);};
+const lag=()=>{const g=jget('lab:groove',{});return g&&g.cal?g.lat:(ctx.outputLatency||ctx.baseLatency||0);};
+
+/* ---------- theory helpers ---------- */
+const PCN=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const DEGN=['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
+const trName=(r,q)=>trPcs(r,q).map(p=>DEGN[p]).join(' · ');   // triads shown as numbers from C, root first
+const IV={M:[0,4,7],m:[0,3,7],d:[0,3,6]};
+const trPcs=(r,q)=>IV[q].map(x=>(r+x)%12);
+const trMidi=(r,q)=>{const rm=55+(((r-55)%12)+12)%12;return IV[q].map(x=>rm+x);};
+function playTriad(t,r,q,bass){const ms=trMidi(r,q);
+  if(bass!=null)piano(24+((bass%12)+12)%12+12,t,2.2,.8);
+  ms.forEach((m,i)=>piano(m,t+i*.32,1.2,.8));ms.forEach(m=>piano(m,t+1.2,1.3,.7));return t+2.6;}
+const HOME=[0,4,7];
+const CELLS=["1 · 2 · 3","1 · ♭3 · 3","3 · 5 · 6","5 · 6 · 1","5 · ♭7 · 1","7 · 1 · 2","1 · 6 · 5","♭3 · 3 · 5"];
+const DEG={'1':0,'♭3':3,'2':2,'3':4,'4':5,'5':7,'6':9,'♭7':10,'7':11};
+const cellIx=Math.floor(Date.now()/(7*DAY))%CELLS.length;
+function cellMidis(txt,base){const ds=txt.split(' · ').map(x=>DEG[x]);const out=[];let prev=null;
+  ds.forEach(d=>{let m=base+d;if(prev==null){if(d>7)m-=12;}else{let best=m,bd=99;for(const c of[m-12,m,m+12]){const dd=Math.abs(c-prev);if(dd<bd||(dd===bd&&c>best)){bd=dd;best=c;}}m=best;}out.push(m);prev=m;});return out;}
+
+/* ---------- question generators: (rng, hard) → {tag,prompt,options?,play,explain} ---------- */
+const GEN={};
+const AREA_HREF={far:'home-away.html',iiv:'iiv-trips.html',cell:'home-base.html',ct:'triad-trainer.html',inv:'triad-trainer.html',trk:'triad-palette.html',next:'baby.html',tap:'metronome.html'};
+GEN.far=(r,hard)=>{
+  const cats=['Home','Close','Away','Far'],hint=['all 3 home notes','2 home notes','1 home note','no home notes'];
+  const pool=[[0,'M'],[4,'m'],[9,'m'],[5,'M'],[7,'M'],[2,'m'],[11,'d'],[10,'M'],[8,'M'],[3,'M'],[1,'M'],[5,'m'],[7,'m'],[9,'d'],[2,'d'],[6,'M']];
+  const w=r(),want=w<.1?3:w<.4?2:w<.75?1:0;
+  const cand=pool.filter(([x,q])=>trPcs(x,q).filter(p=>HOME.includes(p)).length===want);const[x,q]=pick(r,cand);
+  const kept=trPcs(x,q).filter(p=>HOME.includes(p));
+  return{tag:'Triads · home & away',prompt:'The C drone is home. How far from home does this triad sound?',drone:true,
+    options:cats.map((c,k)=>({label:c+' — '+hint[k],correct:3-k===want})),
+    play(){const t=ctx.currentTime+.15;playTriad(t,x,q);return 2.8;},
+    explain:`${trName(x,q)} keeps ${kept.length?kept.map(p=>DEGN[p]).join(' and '):'none'} of home (1 · 3 · 5), so it is ${cats[3-want].toLowerCase()}.`};
+};
+GEN.iiv=(r,hard)=>{
+  const vNums=p=>trPcs(p[0],p[1]).map(x=>DEGN[(x-7+12)%12]).join(' · ');   // same notes counted from the V chord (G7)
+  const pool=[[7,'M'],[11,'d'],[5,'M'],[9,'m'],[1,'M'],[10,'M'],[4,'M']];
+  const c=pick(r,pool);const dec=shuffle(r,pool.filter(p=>p!==c)).slice(0,3);
+  const opts=shuffle(r,[c,...dec]).map(p=>({label:trName(p[0],p[1])+'  ('+vNums(p)+')',correct:p===c}));
+  return{tag:'ii–V',prompt:'You hear the triad 2 · 4 · 6 on the ii chord, then a different triad on the V (G7). Which triad did you hear on the V? (Several would fit; name the one that played.)',drone:false,options:opts,
+    play(){let t=ctx.currentTime+.15;t=playTriad(t,2,'m',2);t=playTriad(t+.1,c[0],c[1],7);return t-ctx.currentTime;},
+    explain:`It was ${trName(c[0],c[1])} on the V chord, which is ${vNums(c)} counted from the G7 chord.`};
+};
+GEN.cell=(r,hard)=>{
+  const idx=r()<.5?cellIx:Math.floor(r()*CELLS.length);const shift=(hard||r()<.45)?1+Math.floor(r()*11):0;
+  const dec=shuffle(r,CELLS.map((c,i)=>i).filter(i=>i!==idx)).slice(0,3);
+  const opts=shuffle(r,[idx,...dec]).map(i=>({label:CELLS[i],correct:i===idx}));
+  return{tag:idx===cellIx?'Cell of the week':'Cells',prompt:shift?'A new home note first (that is 1), then three notes. Which cell, counted from that home note?':'The C drone is home. Which three-note cell do you hear?',drone:!shift,options:opts,
+    play(){const t=ctx.currentTime+.15,base=60+shift;
+      if(shift){piano(base,t,1.4,.9);piano(base-12,t,1.4,.7);}
+      const ms=cellMidis(CELLS[idx],base);ms.forEach((m,i)=>piano(m,t+(shift?1.5:.2)+i*.75,.9,.95));return(shift?1.5:.2)+ms.length*.75+.6;},
+    explain:`It was ${CELLS[idx]}${idx===cellIx?" — this week's cell":""}.`};
+};
+GEN.next=(r,hard)=>{
+  const key=pick(r,Object.keys(BABY_TUNES));const T=BABY_TUNES[key],bars=T.bars;
+  const ok=[];for(let i=0;i<bars.length-1;i++)if(bars[i].m.length&&bars[i+1].m.length)ok.push(i);
+  const i=pick(r,ok);const sig=b=>b.m.map(n=>n.m).join(',');
+  const decIx=shuffle(r,bars.map((b,j)=>j).filter(j=>j!==i+1&&bars[j].m.length&&sig(bars[j])!==sig(bars[i+1]))).slice(0,2);
+  const beat=60/Math.min(T.tempo||100,110);
+  const playBar=(b,t0)=>{b.c.forEach(c=>piano(36+((c.root%12)+12)%12,t0+c.t*beat,beat*2,.6));b.m.forEach(n=>piano(n.m,t0+n.t*beat,Math.max(.25,n.d*beat),.9));};
+  const order=shuffle(r,[i+1,...decIx]);const L='ABC';
+  const opts=order.map((j,k)=>({label:'Bar '+L[k],correct:j===i+1,play(){const t=ctx.currentTime+.1;playBar(bars[j],t);return beat*4;}}));
+  return{tag:'Baby tunes',prompt:`${T.name}: hear bar ${i+1}. Then tap ▶ on each choice. Which bar comes next?`,drone:false,options:opts,
+    play(){const t=ctx.currentTime+.1;playBar(bars[i],t);return beat*4;},
+    explain:`The next bar is bar ${i+2} of ${T.name}.`};
+};
+
+GEN.ct=(r,hard)=>{
+  const CH=[{d:2,q:'m7',iv:[0,3,7,10]},{d:7,q:'7',iv:[0,4,7,10]},{d:0,q:'maj7',iv:[0,4,7,11]},{d:9,q:'m7',iv:[0,3,7,10]},{d:5,q:'maj7',iv:[0,4,7,11]},{d:4,q:'m7',iv:[0,3,7,10]}];
+  const ch=pick(r,CH),k=Math.floor(r()*4);const labs=['1','3','5','7'];
+  const tname=ch.q==='maj7'?'major 7th':ch.q==='m7'?'minor 7th':'dominant 7th';
+  const third=ch.iv[1]===3?'♭3':'3',sev=ch.iv[3]===11?'7':'♭7';const nm=[ '1',third,'5',sev];
+  const rootM=48+((ch.d%12)+12)%12;
+  const opts=[0,1,2,3].map(i=>({label:nm[i],correct:i===k}));
+  return{tag:'Chord tones',prompt:`Hear the ${DEGN[ch.d]} chord (${tname}), then one note. Counted from the chord's root, which chord tone is it?`,drone:false,options:opts,
+    play(){const t=ctx.currentTime+.15;piano(rootM-12,t,3,.7);ch.iv.forEach((x,i)=>piano(rootM+12+x,t+i*.3,1.2,.7));ch.iv.forEach(x=>piano(rootM+12+x,t+1.4,1.2,.6));
+      piano(rootM+24+ch.iv[k],t+3,1.2,1);return 4.4;},
+    explain:`It was the ${nm[k]} of the ${DEGN[ch.d]} chord.`};
+};
+GEN.trk=(r,hard)=>{
+  const pool=[[0,'M'],[7,'M'],[5,'M'],[2,'m'],[9,'m'],[4,'m'],[11,'d'],[10,'M'],[8,'M'],[3,'M'],[1,'M'],[5,'m'],[7,'m']];
+  const c=pick(r,pool);const dec=shuffle(r,pool.filter(p=>p!==c)).slice(0,3);const shift=Math.floor(r()*12);
+  const opts=shuffle(r,[c,...dec]).map(p=>({label:trName(p[0],p[1]),correct:p===c}));
+  return{tag:'Triads in any key',prompt:'First a home note (that is 1), then a triad. Which triad is it, counted from that home note?',drone:false,options:opts,
+    play(){const t=ctx.currentTime+.15,hm=60+shift;piano(hm,t,1.4,.9);piano(hm-12,t,1.4,.7);
+      const ms=trMidi(c[0],c[1]).map(m=>m+shift);ms.forEach((m,i)=>piano(m,t+1.6+i*.32,1.2,.8));ms.forEach(m=>piano(m,t+2.8,1.3,.7));return 4.2;},
+    explain:`It was ${trName(c[0],c[1])}${c[1]==='m'?' (minor)':c[1]==='d'?' (diminished)':''}, counted from home.`};
+};
+
+GEN.inv=(r,hard)=>{
+  const pool=[[0,'M'],[7,'M'],[5,'M'],[2,'m'],[9,'m'],[4,'m'],[10,'M'],[8,'M'],[3,'M'],[11,'d']];
+  const [rt,q]=pick(r,pool),inv=1+Math.floor(r()*2);
+  const base=trMidi(rt,q);const ms=inv===1?[base[1],base[2],base[0]+12]:[base[2],base[0]+12,base[1]+12];
+  const pcs=ms.map(m=>m%12);const rootPc=rt;
+  const opts=pcs.map(p=>({label:DEGN[p],correct:p===rootPc}));
+  const where=inv===1?'the top note':'the middle note';
+  return{tag:'Inversions',prompt:'The C drone is home. This triad is not in root position. Which note is its root? (Find the 4th between two of the notes: the root is the top of that 4th.)',drone:true,options:opts,
+    play(){const t=ctx.currentTime+.15;ms.forEach((m,i)=>piano(m,t+i*.32,1.2,.8));ms.forEach(m=>piano(m,t+1.3,1.4,.7));return 2.8;},
+    explain:`It was ${trName(rt,q)} in ${inv===1?'1st':'2nd'} inversion: ${ms.map(m=>DEGN[m%12]).join(' · ')} from the bottom. The 4th sits between the ${inv===1?'top':'bottom'} two notes of that stack, so the root is ${where}: ${DEGN[rootPc]}.`};
+};
+const RH=[[0,3,4,7],[0,2,3,6],[1,3,5,7],[0,1,4,6,7],[0,3,5],[0,2,4,5],[2,3,6,7],[0,3,4,6],[1,4,5],[0,2,5,7]];
+GEN.tap=(r,hard)=>{
+  const p=pick(r,RH);const bpm=hard?96:78;
+  return{tag:'Rhythm',tap:true,prompt:'Listen to the rhythm twice. Then tap it on the big pad in the last bar.',drone:false,
+    play(q){const spb=60/bpm,t0=ctx.currentTime+.3;
+      for(let b=0;b<16;b++)quiet(t0+b*spb,b%4===0);
+      [4,8].forEach(s=>p.forEach(e=>wood(t0+(s+e/2)*spb)));
+      q.rec={t0,spb,targets:p.map(e=>t0+(12+e/2)*spb),taps:[],from:t0+11.5*spb,to:t0+16*spb+.1};
+      later(.3+4*spb,()=>say('Listen…'));later(.3+12*spb,()=>say('Your turn!'));
+      later(.3+16*spb+.25,()=>q.finishTap&&q.finishTap());return .3+16*spb;},
+    explain:''};
+};
+const TYPE_TAG={far:'Triads',iiv:'ii–V',cell:'Cells',ct:'Chord tones',trk:'Triads in any key',inv:'Inversions',next:'Baby tunes',tap:'Rhythm'};
+
+/* ---------- picking today's questions ---------- */
+let state=jget('practice:state',{days:{}});
+const MAP={baby:['next'],tunes:['next'],ear:['far','cell','ct','inv'],triads:['far','iiv','trk','ct','inv'],rhythm:['tap'],free:['cell','ct']};
+const ANAME={baby:'Baby',tunes:'Tunes',ear:'Ear',triads:'Triads',rhythm:'Rhythm',free:'Free improv'};
+function plan(){
+  const w={far:1.5,iiv:1.5,cell:2,ct:2,trk:2,inv:1.5,next:0,tap:.4},used=new Set();
+  [dkey(),dkey(new Date(Date.now()-DAY))].forEach((k,ix)=>{const d=state.days&&state.days[k];if(!d)return;
+    d.plan.forEach((a,j)=>{if(d.done[j]&&MAP[a]){used.add(a);MAP[a].forEach(t=>{w[t]+=ix?1:3;});}});});
+  return{w,used:[...used]};
+}
+const seedNew=()=>(Math.random()*4294967296)>>>0;
+function drawType(w,cnt,cap){const ts=Object.keys(w).filter(t=>w[t]>0&&(cnt[t]||0)<(t==='next'||t==='tap'?1:cap));const tot=ts.reduce((s,t)=>s+w[t],0);let x=Math.random()*tot;for(const t of ts){x-=w[t];if(x<=0)return t;}return ts[0];}
+function buildRound(){
+  const{w,used}=plan();const missed=jget('quiz:missed',[]).slice(0,2);const qs=[],cnt={};
+  missed.forEach(m=>{qs.push({type:m.type,seed:m.seed,again:true});cnt[m.type]=(cnt[m.type]||0)+1;});
+  while(qs.length<8){const t=drawType(w,cnt,3);cnt[t]=(cnt[t]||0)+1;qs.push({type:t,seed:seedNew()});}
+  const bt=drawType(w,{},9);qs.push({type:bt,seed:seedNew(),boss:true});
+  qs.forEach(q=>{const g=GEN[q.type](rngOf(q.seed),!!q.boss);Object.assign(q,g);q.hard=!!q.boss;q.maxPlays=q.boss?1:99;});
+  return{qs,used,missedN:missed.length};
+}
+
+/* ---------- UI ---------- */
+const app=$('#app');let R=null;
+function say(t){const e=$('#say');if(e)e.textContent=t;}
+function home(){
+  stopAll();droneOff();const hist=jget('quiz:hist',[]),last=hist[hist.length-1],miss=jget('quiz:missed',[]);const{used}=plan();
+  const best=hist.reduce((m,h)=>Math.max(m,h.s),0);
+  app.innerHTML=`<h1>🎯 Today's Quiz</h1>
+  <div class="sub">${used.length?`Built from what you practised: <b style="color:var(--gold)">${used.map(a=>ANAME[a]).join(', ')}</b>.`:'You have not ticked any practice blocks in the last two days, so this is a mix of everything.'}
+  8 questions and a boss, 3 lives, about 5 minutes. Use headphones or turn the volume up.</div>
+  <div class="card sub">${miss.length?`🔁 ${Math.min(2,miss.length)} question${miss.length>1?'s':''} from last time will come back.<br>`:''}
+  ${last?`Last quiz: <b style="color:var(--fg)">${last.s} of ${last.n}</b> on ${last.d}.`:'First quiz. There is nothing to beat yet but your next one.'}${best?` Best: ${best}.`:''}</div>
+  <button class="btn pri" id="go" style="min-height:56px;font-size:17px">Start</button>
+  <div class="sub">There is no pass mark. Each quiz is compared only with your own last one. Missed questions come back later in a gentler way.</div>`;
+  $('#go').onclick=()=>{audio();start();};
+}
+function start(){R=Object.assign(buildRound(),{i:0,lives:3,right:0,by:{},missedNow:[],hist:[]});show();}
+function dotsHtml(){return R.qs.map((q,i)=>`<span class="dot${q.boss?' boss':''}${i===R.i?' on':''}${R.hist[i]===true?' ok':R.hist[i]===false?' no':''}"></span>`).join('');}
+function livesHtml(){return[0,1,2].map(i=>`<span class="${i<R.lives?'':'off'}">♥</span>`).join('');}
+function show(){
+  stopAll();droneOff();const q=R.qs[R.i];q.plays=0;q.done=false;
+  app.innerHTML=`<div class="top"><div class="dots">${dotsHtml()}</div><div class="lives" id="lives">${livesHtml()}</div></div>
+  <div class="card pop"><span class="tag${q.boss?' boss':q.again?' again':''}">${q.boss?'Boss · one listen':q.again?'Back again · '+q.tag:q.tag}</span>
+  <div class="prompt">${q.prompt}</div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="hear">▶ ${q.tap?'Start':'Hear it'}</button><span class="sub" id="say"></span></div>
+  ${q.tap?`<button class="pad" id="pad">TAP</button>`:`<div class="opts" id="opts"></div>`}
+  <div class="fb" id="fb"></div><div class="row"><button class="btn pri" id="next" style="display:none">Next</button></div></div>`;
+  $('#hear').onclick=()=>hear(q);
+  if(!q.tap){const o=$('#opts');q.options.forEach((op,k)=>{const d=document.createElement('div');d.className='opt';
+    d.innerHTML=(op.play?`<button class="pl" aria-label="Play ${op.label}">▶</button>`:'')+`<button class="pick">${op.label}</button>`;
+    if(op.play)$('.pl',d).onclick=()=>{if(q.done&&0)return;audio();stopAll();op.play();};
+    $('.pick',d).onclick=()=>{if(q.done)return;if(q.options.some(x=>x.play)&&false)return;answer(q,op.correct,d,op);};
+    o.appendChild(d);});}
+  else{const pad=$('#pad');pad.addEventListener('pointerdown',e=>{e.preventDefault();tapDown(q,e);});}
+}
+async function hear(q){
+  audio();if(q.done)return;if(q.plays>=q.maxPlays)return;q.plays++;stopAll();
+  if(q.drone){await droneOn();}else droneOff();
+  q.dur=q.play(q);
+  if(q.maxPlays<99){$('#hear').disabled=q.plays>=q.maxPlays;}
+  if(q.tap){q.rec&&(q.rec.taps=[]);$('#hear').disabled=true;q.finishTap=()=>finishTap(q);}
+}
+function tapDown(q,ev){
+  if(!q.rec||q.done)return;audio();const heard=ctx.currentTime-Math.max(0,performance.now()-ev.timeStamp)/1000-lag();
+  if(heard>=q.rec.from&&heard<=q.rec.to)q.rec.taps.push(heard);
+  const p=$('#pad');p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),90);ping(ctx.currentTime);
+}
+function finishTap(q){
+  if(q.done||!q.rec)return;const tol=q.rec.spb*.22;const taps=q.rec.taps.slice();let hit=0;
+  q.rec.targets.forEach(g=>{let bi=-1;taps.forEach((x,n)=>{if(Math.abs(x-g)<tol&&(bi<0||Math.abs(x-g)<Math.abs(taps[bi]-g)))bi=n;});if(bi>=0){hit++;taps[bi]=-99;}});
+  const extra=taps.filter(x=>x>-90).length,n=q.rec.targets.length,ok=hit>=Math.ceil(n*.75)&&extra<=1;
+  q.explain=`You hit ${hit} of ${n} notes${extra?` and tapped ${extra} extra`:''}.`;
+  answer(q,ok,null,null);
+}
+function answer(q,ok,el,op){
+  if(q.done)return;q.done=true;stopAll();droneOff();R.hist[R.i]=ok;const t=q.type;R.by[t]=R.by[t]||[0,0];R.by[t][1]++;
+  const missed=jget('quiz:missed',[]);
+  if(ok){R.right++;R.by[t][0]++;sfxRight();const k=missed.findIndex(m=>m.type===q.type&&m.seed===q.seed);if(k>=0){missed.splice(k,1);jset('quiz:missed',missed);}}
+  else{R.lives--;sfxWrong();if(!missed.some(m=>m.type===q.type&&m.seed===q.seed)){missed.push({type:q.type,seed:q.seed});jset('quiz:missed',missed.slice(-12));}R.missedNow.push(q.type);
+    const l=$('#lives');if(l){l.innerHTML=livesHtml();l.classList.add('shake');}}
+  document.querySelectorAll('.opt').forEach((d,k)=>{const b=$('.pick',d);if(q.options[k].correct)b.classList.add('right');else if(d===el)b.classList.add('wrong');});
+  const pad=$('#pad');if(pad)pad.disabled=true;
+  $('#fb').innerHTML=(ok?'<b class="g">'+pick(Math.random,['Yes!','Got it.','Nice ear.','Exactly.'])+'</b> ':'<b class="b">Not this time.</b> ')+q.explain+(ok?'':' <span class="sub">It will come back in a later quiz.</span>');
+  $('#hear').disabled=true;
+  const nx=$('#next');nx.style.display='';nx.textContent=(R.lives<=0||R.i>=R.qs.length-1)?'See result':'Next';
+  nx.onclick=()=>{if(R.lives<=0||R.i>=R.qs.length-1)finish();else{R.i++;show();}};
+  $('.dots').innerHTML=dotsHtml();
+}
+function finish(){
+  stopAll();droneOff();const n=R.hist.filter(x=>x!=null).length,s=R.right;const hist=jget('quiz:hist',[]),prev=hist[hist.length-1];
+  const best=hist.reduce((m,h)=>Math.max(m,h.s),0);const entry={d:dkey(),s,n,by:R.by,out:R.lives<=0};hist.push(entry);jset('quiz:hist',hist.slice(-60));
+  const stars=R.lives<=0?1:s>=8?3:s>=6?2:1;
+  const rows=Object.keys(R.by).map(t=>{const[a,b]=R.by[t];let cmp='';const p=prev&&prev.by&&prev.by[t];if(p&&p[1]){const was=p[0]/p[1],now=a/b;cmp=now>was+.01?`<span class="up"> ▲ was ${p[0]}/${p[1]}</span>`:now<was-.01?`<span class="dn"> ▼ was ${p[0]}/${p[1]}</span>`:` = same as last`;}
+    return`<tr><td>${TYPE_TAG[t]}</td><td>${a} of ${b}${cmp}</td></tr>`;}).join('');
+  const weak=[...new Set(R.missedNow)];
+  app.innerHTML=`<h1>${R.lives<=0?'Out of lives — good listening':s>=8?'Great ears today':'Round done'}</h1>
+  <div class="card pop" style="text-align:center"><div class="stars">${'★'.repeat(stars)}<span style="color:#3a3025">${'★'.repeat(3-stars)}</span></div>
+  <div class="big">${s} of ${n}</div>
+  <div class="sub">${s>best&&hist.length>1?'🏆 New personal best!':prev?`Last quiz: ${prev.s} of ${prev.n}.`:'This is your starting line.'}</div></div>
+  <div class="card"><table>${rows}</table></div>
+  ${weak.length?`<div class="card sub">To work on: ${weak.map(t=>`<a class="lnk" href="${AREA_HREF[t]}">${TYPE_TAG[t]}</a>`).join(', ')}. Those exact questions will come back next time.</div>`:'<div class="card sub">No misses. Next quiz brings fresh questions.</div>'}
+  <div class="row"><button class="btn pri" id="again">Play again</button><button class="btn" id="hm">Done</button></div>`;
+  $('#again').onclick=()=>start();$('#hm').onclick=home;
+}
+home();
+</script><script src="lab.js"></script></body></html>

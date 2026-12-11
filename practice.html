@@ -207,27 +207,47 @@ async function cloudConnect(){
 function cloudSave(){ if(!cloudDoc) return; clearTimeout(cloudTimer);
   cloudTimer=setTimeout(()=>{ cloudDoc.set({v:JSON.stringify(state),at:state.at}).catch(()=>{}); },800); }
 
+
+/* ---------- what Today's Quiz says (reads quiz:hist from the same browser) ---------- */
+const Q_AREA={far:"triads",iiv:"triads",trk:"triads",inv:"triads",ct:"ear",cell:"free",next:"baby",tap:"rhythm"};
+const Q_NAME={far:"how far a triad is from home",iiv:"the triad on the V",trk:"triads in any key",inv:"inversions",ct:"chord tones",cell:"cells",next:"Baby-tune bars",tap:"rhythm echo"};
+const Q_HINT={far:"Quiz focus: before you name a triad, sing which of 1, 3, 5 it keeps. Fewer home notes means farther.",
+ iiv:"Quiz focus: sing the V triad's notes from G, not from C. Hear 3, 5, ♭7 and the colour tones.",
+ trk:"Quiz focus: pick a new home note each time, call it 1, then name the triad by numbers.",
+ inv:"Quiz focus: play triads in inversions and find the 4th. The root is the top note of that 4th.",
+ ct:"Quiz focus: play a chord, then sing its 1, 3, 5 and 7 one by one before you name a single note.",
+ cell:"Quiz focus: play this week's cell in three different keys, then hear it with your eyes closed.",
+ next:"Quiz focus: sing bar by bar, then say what comes next before you play it.",
+ tap:"Quiz focus: clap the rhythm back before you play it."};
+function quizWeak(){
+  let h=[];try{h=JSON.parse(localStorage.getItem("quiz:hist")||"[]");}catch(e){}
+  const agg={};h.slice(-4).forEach(x=>{for(const t in (x.by||{})){const a=agg[t]||(agg[t]=[0,0]);a[0]+=x.by[t][0];a[1]+=x.by[t][1];}});
+  return Object.keys(agg).filter(t=>agg[t][1]>=3&&agg[t][0]/agg[t][1]<0.7&&Q_AREA[t]).sort((a,b)=>agg[a][0]/agg[a][1]-agg[b][0]/agg[b][1]).map(t=>({t,r:agg[t][0],n:agg[t][1]}));
+}
+function weakAreas(){return [...new Set(quizWeak().map(w=>Q_AREA[w.t]))];}
+
 /* ---------- plan ---------- */
 const dayN=Math.floor(Date.now()/DAY);
 function minutes7(a){ let m=0; for(let i=1;i<=7;i++){ const d=state.days[dkey(new Date(Date.now()-i*DAY))]; if(!d) continue;
   d.plan.forEach((ar,j)=>{ if(ar===a&&d.done[j]) m+=10; }); } return m; }
 function makePlan(){
   const n=+state.set.n||5;
-  const skipped=[]; const y=state.days[yesterday];
+  const weakA=weakAreas(); const skipped=[]; const y=state.days[yesterday];
   if(y) y.plan.forEach((a,j)=>{ if(!y.done[j]&&!skipped.includes(a)) skipped.push(a); });
   let areas=[...ORDER];
   // fewer blocks than areas: the area practiced most this week sits out (never Baby, never one skipped yesterday)
-  while(areas.length>n){ const drop=areas.filter(a=>a!=="baby"&&!skipped.includes(a)).sort((a,b)=>minutes7(b)-minutes7(a)||SITS.indexOf(a)-SITS.indexOf(b))[0]; if(!drop) break; areas=areas.filter(a=>a!==drop); }
+  while(areas.length>n){ const drop=areas.filter(a=>a!=="baby"&&!skipped.includes(a)&&!weakA.includes(a)).sort((a,b)=>minutes7(b)-minutes7(a)||SITS.indexOf(a)-SITS.indexOf(b))[0]; if(!drop) break; areas=areas.filter(a=>a!==drop); }
   // skipped areas first, rest in order
-  areas.sort((a,b)=>(skipped.includes(b)?1:0)-(skipped.includes(a)?1:0));
+  areas.sort((a,b)=>(skipped.includes(b)?2:weakA.includes(b)?1:0)-(skipped.includes(a)?2:weakA.includes(a)?1:0));
   // more blocks than areas: the most neglected area gets a second block
-  while(areas.length<n){ const worst=ORDER.filter(a=>areas.filter(x=>x===a).length<2).sort((a,b)=>minutes7(a)-minutes7(b))[0]; if(!worst) break; areas.push(worst); }
+  while(areas.length<n){ const worst=ORDER.filter(a=>areas.filter(x=>x===a).length<2).sort((a,b)=>(weakA.includes(a)?0:1)-(weakA.includes(b)?0:1)||minutes7(a)-minutes7(b))[0]; if(!worst) break; areas.push(worst); }
   return {plan:areas,skipped};
 }
 /* the silent-head check closes the Baby block: same three tunes, same inner singing */
 const TUNES=["Billie's Bounce","There Will Never Be Another You","Pent-Up House"];
 const SILENT_END=()=>"<br><br><b>Close it silently:</b> drone on, sing home, drone <b>off</b>. Sing the whole head of <b>"+TUNES[dayN%3]+"</b> in silence, hearing the chords go by inside your head. Then sing home and turn the drone back on: <b>still home?</b> If not, note the bar where it drifted.";
-function taskFor(a,slot){ const t=taskFor0(a,slot); if(a==="baby") t.html+=SILENT_END(); return t; }
+function taskFor(a,slot){ const t=taskFor0(a,slot); if(a==="baby") t.html+=SILENT_END();
+  const w=quizWeak().find(x=>Q_AREA[x.t]===a); if(w) t.html+='<br><br><span style="color:#e9b96e">🎯 '+Q_HINT[w.t]+"</span>"; return t; }
 function taskFor0(a,slot){
   const A=AREAS[a];
   if(a==="baby"&&coachNote) return {html:"<b>Baby</b>, from your last check-in: "+esc(coachNote),href:A.href};
@@ -283,6 +303,9 @@ function render(){
   else if(y&&y.done.length&&y.done.every(Boolean)){ b.className="banner ok"; b.textContent="Yesterday: all done. Same again — nothing new, just today's reps."; }
   else if(y){ b.className="banner"; b.textContent="Pick up where you left off. The first block is the hardest part."; }
   else { b.className="banner"; b.textContent="No practice logged yesterday. Start small: just do the first block, then decide."; }
+  // what the quiz says
+  let qb=$("qbanner"); if(!qb){ qb=document.createElement("div"); qb.id="qbanner"; qb.style.cssText="margin:8px 0;font-size:14px;line-height:1.5;color:#e9b96e"; b.after(qb); }
+  const qw=quizWeak(); qb.innerHTML=qw.length?"🎯 <b>Your last quizzes say:</b> "+qw.slice(0,3).map(w=>Q_NAME[w.t]+" ("+w.r+" of "+w.n+")").join(", ")+". "+(qw.length?"The matching block gets a focus line, and its area is kept in the plan.":"")+' <a href="quiz.html" style="color:#e9b96e">Take a quiz</a>':'🎯 <a href="quiz.html" style="color:#e9b96e">Take Today\'s Quiz</a> and this page will show what to work on.';
   // week dots
   const wk=$("weekRow"); wk.innerHTML="";
   for(let i=6;i>=0;i--){ const dd=state.days[dkey(new Date(Date.now()-i*DAY))], el=document.createElement("div");

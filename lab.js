@@ -18,6 +18,8 @@
     ]},
     { group: 'Practice', items: [
       ['practice.html', '📅 Today’s Practice'],
+      ['quiz.html', '🎯 Today’s Quiz'],
+      ['speed.html', '⚡ Speed drill'],
       ['home-base.html', '🏠 Triad Home Base'],
       ['solo-ear.html', '🎹 Solo Ear Lessons'],
       ['blues.html?focus=14', '1 → 4'],
