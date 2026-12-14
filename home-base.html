@@ -1067,6 +1067,8 @@ keyTag(curKey);
 // the strip marks the away triad's notes as well as home's
 function ivStrip(){ document.querySelectorAll(".cell").forEach((c,i)=>c.classList.toggle("vt",MODE()==="iv"&&AW().pcs.includes(i))); }
 ivStrip();
+{ const tn=$("triName"); tn.style.cursor="pointer"; tn.style.webkitTapHighlightColor="transparent";   // tap the big triad number to hear that triad
+  tn.addEventListener("click",()=>{ if(document.body.dataset.mode!=="tr") return; const id=tn.textContent.trim(); if(id&&id!=="?"&&window.thbAudition) window.thbAudition(id); }); }
 window.addEventListener("thb:mode",()=>{ if(playing||readyToTap) stop(false); queue=[]; ivStrip(); ivLabels(); $("triName").textContent=""; if(MODE()==="iv"){ ivLickCount(); if(iv.drill!=="3"&&!VLICKS) loadVLicks(); } });
 
 const IV_CH={I:[-12,-8,-5,0]};   // home chord with its own bass, semitones from home's 1
@@ -1938,9 +1940,11 @@ favUI();
   }
   function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
   // tapping a triad's name lets you hear it: the chord, then the arpeggio, over home's key (not while a session is playing)
-  const audition=id=>{ try{ if(playing||!ALL[id]) return; initAudio().then(()=>{ if(playing) return; const now=ctx.currentTime, b=base(KEY()), ns=blockNotes(ALL[id]).map(x=>b+x);
-      cancelVoices(now); chord(ns,now+.05,1.4,.7); ns.concat(ns[0]+12).forEach((m,k)=>note(m,now+1.5+k*.28,.5,.85)); }); }catch(e){} };
-  const toggle=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const id=b.dataset.id, i=T.sel.indexOf(id); if(i>=0) T.sel.splice(i,1); else T.sel.push(id); changed(); audition(id); };
+  // live=true: tapped on the big number while a session plays, so it sounds on top without cutting anything off
+  const audition=(id,live)=>{ try{ const t=id==="1"?HOMET:ALL[id]; if(!t||(playing&&!live)) return; initAudio().then(()=>{ const now=ctx.currentTime, b=base(KEY()), ns=blockNotes(t).map(x=>b+x);
+      if(!playing) cancelVoices(now); chord(ns,now+.05,1.4,.7); ns.concat(ns[0]+12).forEach((m,k)=>note(m,now+1.5+k*.28,.5,.85)); }); }catch(e){} };
+  window.thbAudition=id=>audition(id,true);
+  const toggle=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const id=b.dataset.id, i=T.sel.indexOf(id); if(i>=0) T.sel.splice(i,1); else T.sel.push(id); changed(); };
   document.getElementById("trOpen").onclick=toggle;
   // one chord volume for every triad (the chord struck with it, and the soft chord under its runs); read when a line is scheduled
   document.getElementById("trCv").oninput=e=>{ const r=e.target.closest("[data-cv]"); if(!r) return; T.cv[r.dataset.cv]=+r.value; r.nextElementSibling.textContent=r.value; keep(); };
