@@ -69,8 +69,8 @@
       <div class="row"><span class="lab">Shrinking click</span><div class="seg" id="gClick"><button data-v="off">Off</button><button data-v="24">2 &amp; 4</button><button data-v="4">Only 4</button><button data-v="8">Every 2 bars</button></div></div>
       ${sw('ride', 'Ride cymbal', 'Synthesized, not a recorded drummer')}
       </div><div class="row"><span class="lab">Swing <span id="gSw"></span></span><input class="vol" type="range" id="gSwing" min="50" max="72" aria-label="Swing"></div>
-      ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Billie’s Bounce and the like). Level 1 stays easy')}
-      ${sw('bop', 'Bebop legends', 'Rhythms only from these players. Level 1 stays easy')}
+      ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Billie’s Bounce and the like)')}
+      ${sw('bop', 'Bebop legends', 'Rhythms only from these players')}
       <div class="row" id="gBopWho" hidden style="flex-wrap:wrap;gap:6px">${['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie', 'Bud Powell', 'Fats Navarro'].map(n => `<button class="chip" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
       ${sw('play', 'Play it & change it', 'After you tap, a reminder to play the rhythm on your instrument, with a twist. Adds a bar of backing')}
       <div class="gman">${sw('judge', 'Early / late feedback', 'Green is in the pocket, red is off')}</div>
@@ -119,7 +119,7 @@
   $('#gSwing').oninput = e => { S.swing = +e.target.value; save(); paint(); };
 
   /* ---------- rhythms ---------- */
-  const BASIC = [[0, 1.5], [0, 1.5, 2, 3.5], [.5, 1.5, 2.5], [0, .5, 1, 2.5], [1, 1.5, 2.5, 3], [0, 1, 1.5, 2.5, 3.5]].map(a => ({ n: a, from: 'Warm-up rhythm' }));
+  const BASIC = [[0, 1.5], [0, 1.5, 2, 3.5], [.5, 1.5, 2.5], [0, .5, 1, 2.5], [1, 1.5, 2.5, 3], [0, 1, 1.5, 2.5, 3.5]].map(a => ({ n: a, from: 'Tunes still loading…' }));
   let pool = null, loading = false, last = null;
   function fromXml(xml, name) {
     const doc = new DOMParser().parseFromString(xml, 'text/xml'), out = [];
@@ -143,8 +143,23 @@
     });
     return out;
   }
+  /* the full library can take a while (account copy, every solo unpacked), so the built-in heads load on their own first */
+  async function quickHeads() {
+    try {
+      const bi = await fetch('solos-builtin.json').then(r => r.ok ? r.json() : []), got = [];
+      for (const b of bi) {
+        if (pool || !/\(head\)/i.test(b.name || '') || !b.gz) continue;
+        const bin = atob(b.gz), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const xml = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        got.push(...fromXml(xml, b.name));
+        if (got.length > 30 && !pool) pool = got.slice();
+      }
+      if (!pool && got.length) pool = got;
+    } catch (e) {}
+  }
+  let poolFull = false;
   async function loadRhythms() {
-    if (pool || loading || !window.MusicLab) return; loading = true;
+    if (poolFull || loading || !window.MusicLab) return; loading = true; if (!pool) quickHeads();
     try {
       const all = await window.MusicLab.solos(), f = window.MusicLab.focus, got = [];
       // focus tunes first, so they are ready at once; a short pause between solos keeps the click steady
@@ -154,17 +169,18 @@
         got.push(...fromXml(all[i].xml, all[i].name));
         if (i % 4 === 3) { if (got.length) pool = got; await new Promise(r => setTimeout(r)); }
       }
-      if (got.length) pool = got;
+      if (got.length) { pool = got; poolFull = true; }
     } catch (e) {}
     loading = false;
   }
   const pick = () => {
-    let p = (S.levels && lv().easy) || !pool ? BASIC : pool;
-    if (p === pool) {
+    let p = pool || BASIC;   // no warm-up rhythms: only real lines (BASIC is just the first seconds, before any solo has loaded)
+    if (pool) {
       let q = pool;
+      if (S.levels && lv().easy) { const e = q.filter(r => r.n.length <= 4); if (e.length > 5) q = e; }   // level 1: the simpler real lines
       if (S.heads) { const h = q.filter(r => /\(head\)/i.test(r.from)); if (h.length) q = h; }   // heads only
       if (S.bop) { const h = q.filter(r => S.bopWho.some(w => r.from.includes(w))); if (h.length) q = h; }   // bebop legends only
-      p = (S.heads || S.bop) ? q : (window.MusicLab ? window.MusicLab.focus.prefer(p, r => r.from) : p);   // else the Lab's 70 / 30 mix
+      p = (S.heads || S.bop) ? q : (window.MusicLab ? window.MusicLab.focus.prefer(q, r => r.from) : q);   // else the Lab's 70 / 30 mix
     }
     let r; do r = p[Math.floor(Math.random() * p.length)]; while (p.length > 1 && r === last); return (last = r);
   };
@@ -223,7 +239,9 @@
       }
       if (echo) {
         R.phase = (phase + 1) % (S.play ? 4 : 3);
-        if (phase === 0 && R.hold && t0 < R.hold) { R.phase = 0; b.role = 'rest'; b.wait = true; }
+        if (!pool) loadRhythms();
+        if (phase === 0 && !pool && t0 - (R.t0 || (R.t0 = t0)) < 4) { R.phase = 0; b.role = 'rest'; b.wait = 'Loading the tunes'; loadRhythms(); }
+        else if (phase === 0 && R.hold && t0 < R.hold) { R.phase = 0; b.role = 'rest'; b.wait = 'Let it ring'; }
         else if (phase === 0) {
           R.phrase = R.again || pick(); R.again = null; b.role = 'call'; b.from = R.phrase.from;
           R.phrase.n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
@@ -243,10 +261,10 @@
     if (b.role === 'rest') $('#head')?.remove();   // keep your taps on screen next to the answer
     else $('#lane').innerHTML = [0, 1, 2, 3].map(k => `<i class="bl" style="left:${k * 23.5 + 3}%"></i>`).join('') + '<i class="head" id="head"></i>';
     const name = { count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
-    $('#gNow').textContent = b.wait ? 'Let it ring' : name;
+    $('#gNow').textContent = b.wait || name;
     if (b.role === 'call') showTune(R.phrase);
     $('#gPlay').textContent = b.role === 'rest' && S.play && R.playTxt ? R.playTxt : '';
-    $('#gSub').textContent = b.wait ? 'Empty bar, then the next rhythm' : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
+    $('#gSub').textContent = b.wait ? (b.wait === 'Let it ring' ? 'Empty bar, then the next rhythm' : 'Real lines from your library, one moment') : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
   }
   /* the tune name stays on screen; the play icon sounds the same idea with its notes, once */
   function showTune(ph) {
@@ -280,12 +298,13 @@
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.85, t + .004); g.gain.setValueAtTime(.85, Math.max(t + .01, end - .15)); g.gain.linearRampToValueAtTime(.0001, end);
     src.connect(g); g.connect(bus); src.start(t); src.stop(end + .02);
   }
-  async function playTune() {
+  function playTune() {
     const ph = R && R.tune; if (!ph || !ctx || !ph.p) return;
     R.hold = ctx.currentTime + 4 * (60 / bpm()) + 2;   // the next rhythm waits until the notes are done
-    const bt = $('#gTuneBtn'); if (bt) { bt.disabled = true; setTimeout(() => { if (bt) bt.disabled = false; }, 4 * (60 / bpm()) * 1000); }
+    const bt = $('#gTuneBtn'); if (bt) { bt.disabled = true; bt.textContent = '♪'; setTimeout(() => { if (bt) { bt.disabled = false; bt.textContent = '▶'; } }, 4 * (60 / bpm()) * 1000); }
     const sorted = ph.p.slice().sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
-    if (!pianoBufs) { await loadPiano(); }
+    if (!pianoBufs) loadPiano();   // not ready yet: play with the synth now, piano from the next press
+    if (ctx.state !== 'running') ctx.resume();
     const spb = 60 / bpm(), t0 = ctx.currentTime + .06; R.hold = t0 + 4 * spb + .5;
     ph.n.forEach((x, k, n) => pianoNote(ph.p[k] + sh, t0 + swung(x) * spb, Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
   }
