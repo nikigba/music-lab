@@ -80,11 +80,8 @@
       spb, i: 0, nextT: ctx.currentTime + .2, taps: [], sil: null,
       step(t) {
         const i = this.i++, pos = i % 4;
-        if (i < 4) {   // one bar of count-in
-          click(t, pos === 0); if (pos === 0) buzz(t, 30);
-          if (i === 0) at(t, () => say('Count in', 'Listen to the beat', ''));
-        } else {
-          const j = i - 4, r = j % (2 * L + 1), phase = r < L ? 0 : 1, k = phase ? r - L : r, bp = k % 4;   // silence is one beat longer: a grace beat to finish tapping
+        {   // no separate count-in: the first listening part is the count-in
+          const j = i, r = j % (2 * L), phase = r < L - 1 ? 0 : 1, k = phase ? r - (L - 1) : r, bp = k % 4;   // silence is one grace beat longer; the click returns on a downbeat
           if (phase === 0) {
             click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15);
             if (k === 0) at(t, () => say('Listen', 'Keep the beat in your body', null));
