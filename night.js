@@ -23,10 +23,13 @@
   #night #nPads button.hit{background:#1a1409}
   #night #nPads button.lit{background:#3a2c14;border-color:#b58f4a;color:#e0b56a}
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
+  #night #nGlow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(233,185,110,.55),rgba(233,185,110,.12) 45%,transparent 70%)}
+  #night #nGlow.go{animation:nglow 1.4s ease-out}
+  @keyframes nglow{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
   </style>`);
 
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
-  document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden>
+  document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden><div id="nGlow"></div>
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
       <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
@@ -51,6 +54,12 @@
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + .002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + .02);
+  }
+  // every beat tapped: a golden glow, a rising chime, a double buzz
+  function celebrate() {
+    const g = $('#nGlow'); g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
+    if (ctx && bus) { const t = ctx.currentTime + .02; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .09, 'sine', f, .35, .5)); }
+    if (S.buzz !== 'off') { try { navigator.vibrate && navigator.vibrate([50, 40, 50, 40, 140]); } catch (e) {} }
   }
   const click = (t, accent) => tone(t, 'sine', accent ? 2000 : 1500, accent ? .6 : .5, .05);
   const wood = t => { tone(t, 'triangle', 392, .5, .09); tone(t, 'sine', 784, .12, .09); };
@@ -89,13 +98,16 @@
       },
       judge(s) {
         const taps = this.taps.filter(x => x > s.t0 - spb * .45 && x < s.targets[s.targets.length - 1] + spb * .6);
-        const errs = [];
-        s.targets.forEach(g => { let best = null; taps.forEach(x => { const e = x - g; if (Math.abs(e) < spb * .45 && (best === null || Math.abs(e) < Math.abs(best))) best = e; }); if (best !== null) errs.push(best); });
+        const errs = [], hit = new Set(), used = new Set();   // each tap counts for one beat only
+        s.targets.forEach((g, gi) => { let bi = -1, best = null; taps.forEach((x, n) => { if (used.has(n)) return; const e = x - g; if (Math.abs(e) < spb * .5 && (best === null || Math.abs(e) < Math.abs(best))) { best = e; bi = n; } }); if (bi >= 0) { used.add(bi); hit.add(gi + 1); errs.push(best); } });
+        const missed = s.targets.map((g, i) => i + 1).filter(i => !hit.has(i));
         if (errs.length < s.targets.length / 2) { say(null, null, 'Tap on every beat while it is silent. Not enough taps that time.'); return; }
         const avg = ms(errs.reduce((a, b) => a + b, 0) / errs.length), last = ms(errs[errs.length - 1]), first = ms(errs[0]);
         const drift = last - first;
         const way = Math.abs(last) < 25 ? 'right on the beat' : `${Math.abs(last)} ms ${last > 0 ? 'late' : 'early'}`;
-        say(null, null, `${errs.length} of ${s.targets.length} taps. By the end you were ${way}. ${Math.abs(drift) < 25 ? 'Steady.' : drift > 0 ? 'You slowed down over the silence.' : 'You sped up over the silence.'}`);
+        const miss = missed.length ? ` Missed beat${missed.length > 1 ? 's' : ''} ${missed.slice(0, 4).join(', ')}${missed.length > 4 ? '…' : ''}.` : '';
+        say(null, null, `${errs.length} of ${s.targets.length} taps${missed.length ? '' : ' ✨ every beat!'}.${miss} By the end you were ${way}. ${Math.abs(drift) < 25 ? 'Steady.' : drift > 0 ? 'You slowed down over the silence.' : 'You sped up over the silence.'}`);
+        if (!missed.length) celebrate();
       }
     };
   }
@@ -137,7 +149,7 @@
   function gamePoly(demo) {
     const spb = 60 / (demo ? Math.min(S.bpm, 60) : S.bpm), T = 2 * spb;   // one cycle: 2 steady beats against 3 evenly spaced notes
     return {
-      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null, demo: !!demo,
+      spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null, demo: !!demo, swap: false, swapShown: false, tot: { h: 0, n: 0, r: 0 },
       step(t) {
         const c = this.i++;
         const quiet = (x, a) => tone(x, 'sine', a ? 2000 : 1500, .12, .05);   // metronome sits low in the background
@@ -157,6 +169,10 @@
           return T;
         }
         const k = c - 2, phase = Math.floor(k / 4) % 3, w = k % 4;
+        if (k % 12 === 0) {   // new round: the 2 and the 3 may swap hands
+          const sw = Math.random() < .5; this.swap = sw;
+          at(t, () => { if (R === this) { this.swapShown = sw; polyLabels(sw); } });
+        }
         const L2 = [t, t + spb], L3 = [t, t + T / 3, t + 2 * T / 3];
         if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
         if (phase === 0) L3.forEach(x => wood(x));
@@ -173,11 +189,16 @@
         const score = side => { const taps = this.taps.filter(x => x.side === side).map(x => x.t); let hit = 0;
           r[side].forEach(g => { let bi = -1; taps.forEach((x, n) => { if (Math.abs(x - g) < win[side] && (bi < 0 || Math.abs(x - g) < Math.abs(taps[bi] - g))) bi = n; }); if (bi >= 0) { hit++; taps[bi] = -9; } }); return hit; };
         const l = score('L'), rr = score('R');
-        say(null, null, `Left (2): ${l} of ${r.L.length}. Right (3): ${rr} of ${r.R.length}.`);
+        const n = r.L.length + r.R.length, tot = this.tot; tot.h += l + rr; tot.n += n; tot.r++;
+        const pct = Math.round(100 * tot.h / tot.n);
+        say(null, null, `The 2: ${l} of ${r.L.length}. The 3: ${rr} of ${r.R.length}.${l + rr === n ? ' ✨ Perfect round!' : ''} Total ${tot.h} of ${tot.n} (${pct}%) over ${tot.r} round${tot.r > 1 ? 's' : ''}.`);
+        if (l + rr === n) celebrate();
         this.taps = [];
       }
     };
   }
+
+  function polyLabels(sw) { $('#nPadL').textContent = sw ? 'Left · 3' : 'Left · 2'; $('#nPadR').textContent = sw ? 'Right · 2' : 'Right · 3'; }
 
   /* ---------- engine ---------- */
   const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), demo: () => gamePoly(true) };
@@ -189,7 +210,7 @@
     }
   }
   function begin(g) {
-    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound;
+    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound; polyLabels(false);
     timer = setInterval(pump, 25); pump();
     $('#nGo').textContent = 'Stop';
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
@@ -213,7 +234,7 @@
     if (!R) return;
     const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
     const t = heard - lag();
-    if (S.game === 'poly') { R.taps.push({ t, side }); if (R.demo) (side === 'R' ? padR : padL)(ctx.currentTime); }
+    if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo) (lg === 'R' ? padR : padL)(ctx.currentTime); }
     else if (S.game === 'vanish') R.taps.push(t);
     else if (R.onTap) R.onTap(t);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);

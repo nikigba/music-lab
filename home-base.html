@@ -129,7 +129,10 @@
   /* Triads tab: its own mode on the same player */
   body[data-mode="tr"] .m-tri{display:none!important}
   body:not([data-mode="tr"]) .m-tr{display:none!important}
-  body:not([data-mode="iv"]):not([data-mode="tr"]) #triName{display:none!important}
+  body[data-mode="pg"] .m-tri{display:none!important}
+  body:not([data-mode="pg"]) .m-pg{display:none!important}
+  body[data-mode="pg"] .nopg{display:none!important}
+  body:not([data-mode="iv"]):not([data-mode="tr"]):not([data-mode="pg"]) #triName{display:none!important}
   .trg{display:flex;flex-wrap:wrap;gap:6px}
   .trg .tg{min-width:44px;text-align:center}
   .trg .tg small{display:block;font-size:10.5px;color:var(--mute);letter-spacing:.04em}
@@ -150,6 +153,7 @@
     <button class="tab" data-t="f" role="tab" id="fTab" style="display:none"><b>1c</b>C ↔ F</button>
     <button class="tab" data-t="tr" role="tab" id="trTab"><b>△</b>Triads</button>
     <button class="tab" data-t="c" role="tab" id="cTab"><b>♪</b>Cells</button>
+    <button class="tab" data-t="pg" role="tab" id="pgTab"><b>→</b>Progressions</button>
     <button class="tab later" data-t="2" role="tab"><b>2</b>I7 as home</button>
     <button class="tab later" data-t="3" role="tab"><b>3</b>Blue rub</button>
     <button class="tab later" data-t="4" role="tab"><b>4</b>I7 → IV7</button>
@@ -187,6 +191,7 @@
   <div class="pane on" id="pane1">
   <p class="sub m-tr">Pick triads by number. Every trip leaves home, visits your triads, and comes back. The numbers on the notes are always from home, so 5 shows 5 7 2.</p>
   <p class="sub m-cell">The cell of the week in real lines, over the drone. Each line plays as home, then the line, then the same notes plain, so you hear what was added. Chord tones show as numbers; every other note is red. The cell is outlined in gold. Tap ☆ Save lick to keep one.</p>
+  <p class="sub m-pg">Pick progressions. Each round plays them in a new order over the drone of home, then the key moves. Numbers are always from home.</p>
   <p class="sub m-tri nocell">Press play and stay inside one major triad. Each shape leaves home with one decoration, then comes back clean. Every few rounds you return to plain 1-3-5.</p>
   <p class="sub m-iv" id="ivSub">Two triads, home and away. <b class="ivI">C</b> is the ground you stand on. <span class="awv"><b class="ivV">G</b> keeps the 5 and moves 1→7 and 3→2, so the light shifts and pulls you back.</span><span class="awf"><b class="ivV">F</b> keeps the 1 and lifts 3→4 and 5→6, so home widens, then settles back down.</span> Every trip leaves home and comes back.</p>
 
@@ -282,6 +287,19 @@
     </div>
   </details>
 
+  <details open class="m-pg">
+    <summary><span>Progressions</span></summary>
+    <div class="body">
+      <div class="grp">Tap as many as you like</div>
+      <div class="toggles" id="pgChips"></div>
+      <div class="grp">Play as</div>
+      <div class="toggles" id="pgModeT"></div>
+      <div class="how" id="pgHow" style="font-size:12.5px"></div>
+      <div class="row"><label>New key after</label><select id="pgRounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="4">4 rounds</option><option value="0">Never</option></select></div>
+      <div class="how" style="font-size:12.5px">For falling asleep, set <b>Session</b> under Feel and turn on <b>Keep playing with the screen off</b>. The key order is set under Feel too.</div>
+    </div>
+  </details>
+
   <details open class="m-cell" id="cellPanel">
     <summary><span>Cell lines <span id="cellN" style="color:var(--mute);font-weight:500"></span></span></summary>
     <div class="body">
@@ -305,7 +323,7 @@
       <div class="row m-tri"><label>Shapes before global home</label><input type="range" id="pairs" min="1" max="6" value="1"><output id="pairsV">1</output></div>
       <div class="row"><label>Session</label><select id="session"><option value="0">Endless</option><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option><option value="30" selected>30 min</option></select></div>
       <div class="row"><label id="keyL">Key</label><select id="key"></select></div>
-      <div class="row"><label>Move keys</label><select id="keyMove"><option value="stay">Stay in this key</option><option value="round">Every round</option><option value="2">Every 2 min</option><option value="5">Every 5 min</option><option value="10">Every 10 min</option></select></div>
+      <div class="row nopg"><label>Move keys</label><select id="keyMove"><option value="stay">Stay in this key</option><option value="round">Every round</option><option value="2">Every 2 min</option><option value="5">Every 5 min</option><option value="10">Every 10 min</option></select></div>
       <div class="row" id="keyOrdRow"><label>Order</label><select id="keyOrd"><option value="4ths">Round the 4ths (C F B♭ E♭ …)</option><option value="random">Shuffled, all 12 before any repeat</option></select></div>
       <div class="how" id="keyNote" style="font-size:12.5px;margin-top:-6px">Every tab. A key change waits for the end of a round, then the drone slides to the new key and you hear the new home before anything else. The numbers don't change, only the ground does.</div>
       <div class="toggles"><span class="tg" id="offT">Keep playing with the screen off</span></div>
@@ -400,9 +418,9 @@
   function show(t){
     if(!tabs.some(b=>b.dataset.t===t)) t="1";
     tabs.forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-    const pane=(t==="iv"||t==="f"||t==="c"||t==="tr")?"1":t;
+    const pane=(t==="iv"||t==="f"||t==="c"||t==="tr"||t==="pg")?"1":t;
     document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="pane"+pane));
-    const mode=(t==="iv"||t==="f")?"iv":t==="tr"?"tr":"tri", away=t==="f"?"IV":"V";
+    const mode=(t==="iv"||t==="f")?"iv":t==="tr"?"tr":t==="pg"?"pg":"tri", away=t==="f"?"IV":"V";
     const cm=t==="c"?"1":"0";
     const changed=document.body.dataset.mode!==mode||(mode==="iv"&&document.body.dataset.away!==away)||(document.body.dataset.cells||"0")!==cm;
     document.body.dataset.mode=mode; document.body.dataset.away=away; document.body.dataset.cells=cm;
@@ -489,7 +507,7 @@ KEYS.forEach((k,i)=>{const o=document.createElement("option");o.value=i;o.textCo
 // and scheduleItem adds that key, and slides the drone when it changes.
 const KEYMOVE={mode:"stay",order:"4ths"};
 try{ Object.assign(KEYMOVE,JSON.parse(localStorage.getItem("thb.keyMove")||"{}")); const sk=localStorage.getItem("thb.key"); if(sk!==null) $("key").value=sk; }catch(e){}
-let curKey=+$("key").value||0, keyRounds=0, keyT0=0, planT=0, keyBag=[];
+let keyR0=1, curKey=+$("key").value||0, keyRounds=0, keyT0=0, planT=0, keyBag=[];
 const KEY=()=>curKey;
 function keyUI(){
   $("keyMove").value=KEYMOVE.mode; $("keyOrd").value=KEYMOVE.order;
@@ -512,7 +530,8 @@ function nextKeyFrom(k){
 function keyStep(){
   keyRounds++;
   const m=KEYMOVE.mode;
-  if(keyRounds===1){ keyT0=planT; return false; }
+  if(keyRounds===1){ keyT0=planT; keyR0=1; return false; }
+  if(MODE()==="pg"&&window.pgRounds){ const n=pgRounds(); if(!n||keyRounds-keyR0<n) return false; curKey=nextKeyFrom(curKey); keyR0=keyRounds; keyT0=planT; return true; }
   if(m==="stay") return false;
   const due = m==="round" || (planT-keyT0 >= (+m)*60-1);
   if(!due) return false;
@@ -667,10 +686,10 @@ function makeDeparture(){
   const sh=SHAPES[0]; return {shape:sh,line:sh.n.map(s=>({s})),desc:"1-3-5"};
 }
 let queue=[], cycle=0;
-const MODE=()=>{ const m=document.body.dataset.mode; return m==="iv"||m==="tr"?m:"tri"; };
+const MODE=()=>{ const m=document.body.dataset.mode; return m==="iv"||m==="tr"||m==="pg"?m:"tri"; };
 function refill(){
   const moved=keyStep(), n0=queue.length;
-  if(MODE()==="iv") refillIV(); else if(MODE()==="tr"&&window.refillTR) refillTR(); else refillTri();
+  if(MODE()==="iv") refillIV(); else if(MODE()==="tr"&&window.refillTR) refillTR(); else if(MODE()==="pg"&&window.refillPG) refillPG(); else refillTri();
   const fresh=queue.slice(n0); fresh.forEach(it=>{ if(it.key==null) it.key=curKey; });
   if(moved){
     const nk=`New key: ${KEYS[curKey]} major. Same numbers, new ground.`;
@@ -1515,7 +1534,8 @@ function scheduleItem(it,t0){
     const cm=window.chordMul?window.chordMul(it):1;
     if(cm>0) chord((it.chordNotes||[-12,-8,-5,0]).map(x=>b+x),t,beat*cb,.62*cm);
     uiEvents.push({time:t,type:"line",it,hl:-1});
-    t+=beat*(cb+.5);
+    t+=beat*(it.tight?cb:cb+.5);
+    if(it.tight) return t;
   }
   let nt=noteTimes(it.line.length);
   if(it.rhythm){   // a lick keeps its own rhythm, in beats, at the current tempo (swing applied to off-beat eighths)
@@ -1611,6 +1631,7 @@ function wav16(int16,sr){
   new Int16Array(b,44).set(int16); return new Blob([b],{type:"audio/wav"});
 }
 async function renderFile(onProgress){
+  const liveNodes=[master,melBus,droneBus,verbSend];
   const live=ctx, mins=(+$("session").value)||20, SR=32000;
   // 1. plan the whole session (notes + screen events) without making sound
   queue=[]; cycle=0; uiEvents=[]; played=[]; lastShape=lastDeco=null; REC=[];
@@ -1648,7 +1669,7 @@ async function renderFile(onProgress){
       for(let i=0;i<n;i++){ let x=d[skip+i]*32767; out[from+i]= x>32767?32767:x<-32768?-32768:x|0; }
       onProgress((s+1)/segs);
     }
-  } finally { ctx=live; voices=[]; }
+  } finally { ctx=live; [master,melBus,droneBus,verbSend]=liveNodes; voices=[]; }
   return wav16(out,SR);
 }
 async function startFile(){
@@ -2077,6 +2098,57 @@ favUI();
 })();
 </script>
 
+
+<script>
+// → Progressions tab: chosen progressions in shuffled order over home's drone. Chords are [semitones from home's 1, quality].
+(function(){
+  const Q={M:[4,7,11],m:[3,7,10],d:[4,10,7],h:[3,6,10],o:[3,6,9],b9:[4,10,13],m6:[3,7,9]};
+  const SUF={M:"",m:"m7",d:"7",h:"ø",o:"°7",b9:"7♭9",m6:"m6"};
+  const DEG=["1","♭2","2","♭3","3","4","♯4","5","♭6","6","♭7","7"];
+  const P=[["251","2–5–1","2m 5d 1M"],["m251","Minor 2–5–1","2h 5b9 1m"],["6251","6(7)–2–5–1","6d 2m 5d 1M"],["1625","1–6–2–5","1M 6m 2m 5d 1M"],
+    ["3625","3–6–2–5 (all 7ths)","3d 6d 2d 5d 1M"],["back","Backdoor","4m ♭7d 1M"],["44m","4–4m–1","4M 4m6 1M"],["trit","Tritone sub","2m ♭2d 1M"],
+    ["b65","♭6(7)–5(7)","♭6d 5d 1M"],["37","1–3(7)","1M 3d 1M"],["27","1–2(7)","1M 2d 2m 5d 1M"],["s1","1–♯1°–2","1M ♭2o 2m 5d 1M"],
+    ["b3","1–♭3°–2","1M ♭3o 2m 5d 1M"],["s4","4–♯4°–1","4M ♯4o 1M"],["whole","2–5s down a whole step","2m 5d 1m 4d 1M"],["half","2–5s down a half step","3m ♭6d 2m 5d 1M"]];
+  const parse=c=>{ const m=c.match(/^([♭♯]?\d)(m6|b9|M|m|d|h|o)$/); let r=DEG.indexOf(m[1]); if(r<0&&m[1]==="♯1") r=1; return {r,q:m[2],id:m[1]+SUF[m[2]]}; };
+  const S={sel:["251","m251"],mode:"guess",rounds:2};
+  try{ Object.assign(S,JSON.parse(localStorage.getItem("thb.pg")||"{}")); }catch(e){}
+  S.sel=S.sel.filter(id=>P.some(p=>p[0]===id)); if(!S.sel.length) S.sel=["251"];
+  const keep=()=>{ try{ localStorage.setItem("thb.pg",JSON.stringify(S)); }catch(e){} };
+  const HOW={guess:"Each progression plays with its name hidden. Guess in the gap, then it plays again and the screen shows what it was. Nothing to tap.",
+    listen:"Each progression plays with its name showing. Just listen."};
+  const $p=id=>document.getElementById(id);
+  function ui(){
+    $p("pgChips").innerHTML=P.map(([id,n])=>`<span class="tg${S.sel.includes(id)?" on":""}" data-id="${id}">${n}</span>`).join("");
+    $p("pgModeT").innerHTML=[["guess","Guess, then hear it again"],["listen","Just listen"]].map(([k,n])=>`<span class="tg${S.mode===k?" on":""}" data-m="${k}">${n}</span>`).join("");
+    $p("pgHow").textContent=HOW[S.mode]; $p("pgRounds").value=String(S.rounds);
+  }
+  function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
+  $p("pgChips").onclick=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const i=S.sel.indexOf(b.dataset.id); if(i>=0){ if(S.sel.length>1) S.sel.splice(i,1); } else S.sel.push(b.dataset.id); changed(); };
+  $p("pgModeT").onclick=e=>{ const b=e.target.closest("[data-m]"); if(!b) return; S.mode=b.dataset.m; changed(); };
+  $p("pgRounds").onchange=e=>{ S.rounds=+e.target.value; keep(); };
+  window.pgRounds=()=>S.rounds;
+  ui();
+  // bass low, three upper voices kept inside one octave around home so the chords move by small steps
+  const voice=c=>{ const root=c.r>6?c.r-12:c.r; return [root-12, ...Q[c.q].map(i=>{ const x=(c.r+i)%12; return x>7?x-12:x; })]; };
+  let last=null;
+  window.refillPG=function(){
+    cycle++;
+    const order=S.sel.slice().sort(()=>Math.random()-.5);
+    if(order.length>1&&order[0]===last) order.push(order.shift());
+    last=order[order.length-1];
+    queue.push({kind:"global",line:[0,4,7].map(s=>({s})),desc:"Home",chord:true,cycle,triName:"1",where:`Round ${cycle} · home`});
+    order.forEach(id=>{
+      const [,name,str]=P.find(p=>p[0]===id), ch=str.split(" ").map(parse);
+      const play=hide=>ch.map((c,i)=>{ const v=voice(c), end=i===ch.length-1;
+        return {kind:end?"ret":"away",triName:c.id,hideAll:hide,line:v.slice(1).map(s=>({s})),noLine:true,tight:true,chordNotes:v,chordBeats:end?3:2,cycle,
+          desc:hide?"Which one is it?":name,where:hide?`Round ${cycle}`:`Round ${cycle} · ${name}`}; });
+      const rest=(beats,hide,text)=>({kind:"away",triName:hide?"?":"1",hideAll:hide,line:[],noLine:true,wait:beats,youText:text,desc:text,cycle,where:hide?`Round ${cycle}`:`Round ${cycle} · ${name}`});
+      if(S.mode==="guess") queue.push(...play(true),rest(5,true,"Which one was it?"),...play(false),rest(2,false,name));
+      else queue.push(...play(false),rest(2,false,name));
+    });
+  };
+})();
+</script>
 
 <script src="lab.js"></script>
 </body>
