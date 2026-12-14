@@ -227,6 +227,8 @@
     <summary>Drill</summary>
     <div class="body">
       <div class="toggles" id="triDrillT"></div>
+      <div class="toggles"><span class="tg" id="headsT">Bebop heads only</span></div>
+      <div class="how" id="headsN" style="font-size:12.5px;margin-top:-6px">Everything that leaves home comes from the bebop heads in your library.</div>
       <div class="how tA">Press play and just listen. Departures mix built-in patterns with real licks from your solos — set the mix under <b>What leaves home</b>.</div>
       <div class="how t1">Only built-in shapes and decorations leave home.</div>
       <div class="how t2">Only real licks from your solos leave home: the piece of a line that uses the triad plus one colour note, in its real rhythm, then the same notes plain. Pick the colours under <b>What leaves home → Lick concepts</b>. <span id="triLickN"></span></div>
@@ -704,6 +706,7 @@ function refillTri(){
   for(let i=0;i<P;i++){
     if(window.cellsOn&&cellsOn()&&!favOnly){ const CL=cellNext(); if(CL){ for(let r=0;r<cellRep();r++) queue.push(...lickItems(CL,cycle,i+1,P)); continue; } }
     const src=favOnly?new Set(["fav"]):triDrill==="1"?new Set(["pat"]):triDrill==="2"?new Set(["lick"]):state.src;
+    if(headsOnly&&!favOnly){ const L=nextLick(); if(L){ queue.push(...lickItems(L,cycle,i+1,P)); continue; } }
     const usePat=src.has("pat")&&!favOnly, useLick=src.has("lick")&&LICKS&&LICKS.length, useFav=src.has("fav")&&FAVS.length;
     const opts=[usePat&&"pat",useLick&&"lick",useFav&&"fav"].filter(Boolean);
     const choice=favOnly?"fav":(opts.length?pick(opts):"pat");
@@ -845,10 +848,21 @@ function makeLick(win,r,C,src){
   const notes=win.map(n=>({midi:n.midi,t:n.q-q0,d:n.dur,tone:C.iv===null||rel(n)!==C.iv}));
   const skel=[]; notes.filter(n=>n.tone).forEach(n=>{ if(!skel.length||skel[skel.length-1]!==n.midi) skel.push(n.midi); });
   const who=(src.name||"").split(" · "), label= who.length>1 ? `${who[1]} · ${who[0]}` : (src.name||"Your solo");
-  return {r,notes,skel,concept:C.id,ideas:[C.name],solo:src.id||label,src:`${label}, bar ${win[0].bar}`,year:src.year||0};
+  return {r,notes,skel,concept:C.id,ideas:[C.name],solo:src.id||label,src:`${label}, bar ${win[0].bar}`,year:src.year||0, head:/\(head\)/i.test(src.name||"")};
 }
 // Focus tunes (Music Lab sidebar): lean 70/30 toward material from solos on the tunes being learned
 const FOC=(pool,key)=>{ try{ return window.MusicLab&&MusicLab.focus?MusicLab.focus.prefer(pool,key):pool; }catch(e){ return pool; } };
+let headsOnly=false; try{ headsOnly=localStorage.getItem("thb.heads")==="1"; }catch(e){}
+function headsUI(){
+  $("headsT").classList.toggle("on",headsOnly);
+  const h=(LICKS||[]).filter(l=>l.head);
+  $("headsN").textContent=!headsOnly?"":!LICKS?"Everything that leaves home comes from the bebop heads in your library."
+    :h.length?`${h.length} licks from ${new Set(h.map(l=>l.solo)).size} heads.`:"No head licks found, so the usual mix plays.";
+}
+$("headsT").onclick=async()=>{ headsOnly=!headsOnly; try{ localStorage.setItem("thb.heads",headsOnly?"1":"0"); }catch(e){}
+  headsUI(); if(headsOnly){ await loadLicks(); headsUI(); } queue=[]; };
+headsUI();
+if(headsOnly) setTimeout(()=>loadLicks().then(headsUI),0);
 function loadLicks(){
   if(lickLoad) return lickLoad;
   lickLoad=(async()=>{
@@ -867,7 +881,11 @@ if(window.MusicLab&&MusicLab.onChange) MusicLab.onChange(()=>{ lickLoad=null; LI
 let lastSolo=null;
 function nextLick(){
   let pool=FOC((LICKS||[]).filter(l=>state.concepts.has(l.concept)),l=>l.src);
-  if(eraPref){ const early=pool.filter(l=>l.year&&l.year<1940); if(early.length) pool=early; }
+  if(headsOnly){
+    // heads ignore the era and focus-tune weighting; if the chosen colours have nothing, use every head lick
+    const heads=(LICKS||[]).filter(l=>l.head), chosen=heads.filter(l=>state.concepts.has(l.concept));
+    pool=chosen.length?chosen:heads;
+  } else if(eraPref){ const early=pool.filter(l=>l.year&&l.year<1940); if(early.length) pool=early; }
   if(!pool.length) return null;
   // pick a concept first, then a solo that has it, then a piece
   const cons=[...new Set(pool.map(l=>l.concept))], con=cons[Math.floor(Math.random()*cons.length)];
@@ -1709,7 +1727,7 @@ let oneShot=false, favOnly=false;
 async function start(preset){
   oneShot=!!preset;
   if(MODE()==="iv"){ ivScoreReset(); if(!preset&&iv.drill!=="3"&&!VLICKS){ $("play").textContent="Finding licks…"; await loadVLicks(); } }
-  else if(MODE()==="tri"&&!preset&&!favOnly&&(triDrill==="2"||(triDrill==="A"&&state.src.has("lick")))&&!LICKS){ $("play").textContent="Finding licks…"; await loadLicks(); }
+  else if(MODE()==="tri"&&!preset&&!favOnly&&(headsOnly||triDrill==="2"||(triDrill==="A"&&state.src.has("lick")))&&!LICKS){ $("play").textContent="Finding licks…"; await loadLicks(); }
   if(fileMode&&!preset) return startFile();
   if(loading) return; loading=true;
   $("play").textContent="Loading sounds…";
