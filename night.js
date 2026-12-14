@@ -170,7 +170,7 @@
         }
         const k = c - 2, phase = Math.floor(k / 4) % 3, w = k % 4;
         if (k % 12 === 0) {   // new round: the 2 and the 3 may swap hands
-          const sw = Math.random() < .5; this.swap = sw;
+          this.run = this.run || { same: 0 }; let sw = Math.random() < .5; if (k === 0 && !this.first) { this.first = true; sw = false; } else if (sw === this.swap && this.run.same >= 1) sw = !sw; this.run.same = sw === this.swap ? this.run.same + 1 : 0; this.swap = sw;
           at(t, () => { if (R === this) { this.swapShown = sw; polyLabels(sw); } });
         }
         const L2 = [t, t + spb], L3 = [t, t + T / 3, t + 2 * T / 3];
@@ -189,16 +189,20 @@
         const score = side => { const taps = this.taps.filter(x => x.side === side).map(x => x.t); let hit = 0;
           r[side].forEach(g => { let bi = -1; taps.forEach((x, n) => { if (Math.abs(x - g) < win[side] && (bi < 0 || Math.abs(x - g) < Math.abs(taps[bi] - g))) bi = n; }); if (bi >= 0) { hit++; taps[bi] = -9; } }); return hit; };
         const l = score('L'), rr = score('R');
-        const n = r.L.length + r.R.length, tot = this.tot; tot.h += l + rr; tot.n += n; tot.r++;
-        const pct = Math.round(100 * tot.h / tot.n);
-        say(null, null, `Last round · The 2: ${l} of ${r.L.length}. The 3: ${rr} of ${r.R.length}.${l + rr === n ? ' ✨ Perfect round!' : ''} Total ${tot.h} of ${tot.n} (${pct}%) over ${tot.r} round${tot.r > 1 ? 's' : ''}.`);
+        const n = r.L.length + r.R.length;
+        say(null, null, `Last round · The 2: ${l} of ${r.L.length}. The 3: ${rr} of ${r.R.length}.${l + rr === n ? ' ✨ Perfect round!' : ''}`);
         if (l + rr === n) celebrate();
         this.taps = [];
       }
     };
   }
 
-  function polyLabels(sw) { $('#nPadL').textContent = sw ? 'Left · 3' : 'Left · 2'; $('#nPadR').textContent = sw ? 'Right · 2' : 'Right · 3'; }
+  function polyLabels(sw) {
+    const L = $('#nPadL'), Rr = $('#nPadR');
+    L.textContent = sw ? '3' : '2'; Rr.textContent = sw ? '2' : '3';
+    L.style.borderColor = sw ? '#b58f4a' : '#4f6f8f'; Rr.style.borderColor = sw ? '#4f6f8f' : '#b58f4a';   // 2 = blue edge, 3 = gold edge
+    L.style.fontSize = Rr.style.fontSize = '64px';
+  }
 
   /* ---------- engine ---------- */
   const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), demo: () => gamePoly(true) };
@@ -264,6 +268,8 @@
     $('#nShow').style.display = S.game === 'poly' ? '' : 'none';
     $('#nPadL').textContent = S.game === 'poly' ? 'Left · 2' : 'Tap';
     $('#nPadR').textContent = 'Right · 3';
+    ['#nPadL', '#nPadR'].forEach(q => { $(q).style.borderColor = ''; $(q).style.fontSize = ''; });
+    if (S.game === 'poly') polyLabels(false);
   }
   document.querySelectorAll('#nGame button').forEach(b => b.onclick = () => { S.game = b.dataset.v; save(); if (R) stop(); paint(); say(...GAME_TXT[S.game], ''); });
   document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
