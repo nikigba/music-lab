@@ -121,7 +121,7 @@
         const i = this.i++;
         if (i >= 8) return null;
         click(t, i % 4 === 0); if (i % 4 === 0) buzz(t, 30); else if (S.buzz === 'all') buzz(t, 15);
-        if (i === 0) at(t, () => say('Listen', 'Take in the tempo: 8 beats', ''));
+        if (i === 0) at(t, () => say('Listen', 'Take in the tempo: 8 beats', null));
         if (i === 7) { this.tapFrom = t + spb * .5; at(t + spb * .5, () => say('Your turn', 'Tap 8 beats at the same tempo. No click', null)); at(t + 14, () => this.check()); }
         return spb;
       },
@@ -136,9 +136,10 @@
         if (t.length < 4) { say('Not enough taps', 'Starting a new tempo', ''); const g = gen; setTimeout(() => { if (g === gen) again(); }, 2000); return; }
         const iv = t.slice(1).map((x, k) => x - t[k]).sort((a, b) => a - b), med = iv[Math.floor(iv.length / 2)];
         const bpm = Math.round(60 / med), err = Math.round((bpm - this.T) / this.T * 100);
-        say('You tapped ' + bpm, `The tempo was ${this.T}. ` + (Math.abs(err) <= 3 ? 'Very close.' : `${Math.abs(err)}% too ${err > 0 ? 'fast' : 'slow'}.`), '');
-        if (Math.abs(err) <= 3) buzz(ctx.currentTime + .05, 60);
-        const g2 = gen; setTimeout(() => { if (g2 === gen) again(); }, 3500);
+        const perfect = Math.abs(bpm - this.T) <= 1;   // within 1 bpm
+        say(null, null, `You tapped ${bpm}. The tempo was ${this.T}. ` + (perfect ? '✨ Perfect!' : Math.abs(err) <= 3 ? 'Very close.' : `${Math.abs(err)}% too ${err > 0 ? 'fast' : 'slow'}.`));
+        if (perfect) celebrate(); else if (Math.abs(err) <= 3) buzz(ctx.currentTime + .05, 60);
+        const g2 = gen; setTimeout(() => { if (g2 === gen) again(); }, 900);   // the next tempo starts while you read the result
       }
     };
   }

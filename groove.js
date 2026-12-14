@@ -57,6 +57,7 @@
     <div class="gdots" id="gDots" aria-label="Passes in this round"></div></div>
     <div class="gnow" id="gNow">Step on every beat</div>
     <div class="gsub" id="gSub">Press Start. One bar of count-in.</div>
+    <div class="gsub" id="gTune" style="color:var(--ink);font-weight:600;min-height:34px;display:flex;align-items:center;justify-content:center;gap:8px"></div>
     <div class="lane" id="lane"></div>
     <button id="pad">Tap here (or F / J)</button>
     <div class="gsub" id="gScore" aria-live="polite" style="margin-top:8px"></div>
@@ -126,19 +127,19 @@
     let div = 1, four = true;
     const num = (el, q) => +((el.querySelector(q) || {}).textContent || 0);
     part.querySelectorAll('measure').forEach(m => {
-      let pos = 0; const on = [];
+      let pos = 0; const on = [], pit = [];
       for (const el of m.children) {
         if (el.tagName === 'attributes') { div = num(el, 'divisions') || div; if (el.querySelector('time')) four = num(el, 'beats') === 4 && num(el, 'beat-type') === 4; }
         else if (el.tagName === 'backup') break;
         else if (el.tagName === 'forward') pos += num(el, 'duration');
         else if (el.tagName === 'note') {
           if (el.querySelector('grace') || el.querySelector('chord')) continue;
-          if (!el.querySelector('rest') && !el.querySelector('tie[type="stop"]')) on.push(Math.round(pos / div * 12) / 12);
+          if (!el.querySelector('rest') && !el.querySelector('tie[type="stop"]')) { on.push(Math.round(pos / div * 12) / 12); const pe = el.querySelector('pitch'); pit.push(pe ? ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[(pe.querySelector('step') || {}).textContent] + num(pe, 'alter') + (num(pe, 'octave') + 1) * 12) : null); }
           pos += num(el, 'duration');
         }
       }
       const gaps = on.slice(1).map((v, i) => v - on[i]);
-      if (four && Math.abs(pos / div - 4) < .05 && on.length >= 3 && on.length <= 7 && gaps.every(g => g >= .3)) out.push({ n: on, from: name });
+      if (four && Math.abs(pos / div - 4) < .05 && on.length >= 3 && on.length <= 7 && gaps.every(g => g >= .3)) out.push({ n: on, p: pit, from: name });
     });
     return out;
   }
@@ -222,7 +223,8 @@
       }
       if (echo) {
         R.phase = (phase + 1) % (S.play ? 4 : 3);
-        if (phase === 0) {
+        if (phase === 0 && R.hold && t0 < R.hold) { R.phase = 0; b.role = 'rest'; b.wait = true; }
+        else if (phase === 0) {
           R.phrase = R.again || pick(); R.again = null; b.role = 'call'; b.from = R.phrase.from;
           R.phrase.n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
         } else if (phase === 1) { b.role = 'answer'; b.phrase = R.phrase; b.targets = R.phrase.n.map(x => ({ t: at(swung(x)) })); }
@@ -241,9 +243,51 @@
     if (b.role === 'rest') $('#head')?.remove();   // keep your taps on screen next to the answer
     else $('#lane').innerHTML = [0, 1, 2, 3].map(k => `<i class="bl" style="left:${k * 23.5 + 3}%"></i>`).join('') + '<i class="head" id="head"></i>';
     const name = { count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
-    $('#gNow').textContent = name;
+    $('#gNow').textContent = b.wait ? 'Let it ring' : name;
+    if (b.role === 'call') showTune(R.phrase);
     $('#gPlay').textContent = b.role === 'rest' && S.play && R.playTxt ? R.playTxt : '';
-    $('#gSub').textContent = b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
+    $('#gSub').textContent = b.wait ? 'Empty bar, then the next rhythm' : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
+  }
+  /* the tune name stays on screen; the play icon sounds the same idea with its notes, once */
+  function showTune(ph) {
+    const el = $('#gTune'); R.tune = ph;
+    const has = ph && ph.p && ph.p.length && ph.p.every(v => v != null);
+    el.innerHTML = '<span></span>' + (has ? '<button class="chip" id="gTuneBtn" aria-label="Hear it with notes" style="min-width:40px">▶</button>' : '');
+    el.firstChild.textContent = ph.from;
+    const bt = $('#gTuneBtn'); if (bt) { bt.onclick = playTune; loadPiano(); }
+  }
+  /* real piano samples (piano.js loads on first use) */
+  let pianoBufs = null, pianoP = null;
+  function loadPiano() {
+    if (pianoP) return pianoP;
+    pianoP = new Promise(res => {
+      const go = () => { try {
+        const buf = u => { const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
+        const out = {};
+        Promise.all(Object.entries(PIANO).map(([m, u]) => new Promise(r => ctx.decodeAudioData(buf(u), x => { out[m] = x; r(); }, () => r())))).then(() => { pianoBufs = out; res(); });
+      } catch (e) { res(); } };
+      if (typeof PIANO !== 'undefined') go();
+      else { const sc = document.createElement('script'); sc.src = 'piano.js'; sc.onload = go; sc.onerror = () => res(); document.head.appendChild(sc); }
+    });
+    return pianoP;
+  }
+  function pianoNote(m, t, len) {
+    const keys = pianoBufs ? Object.keys(pianoBufs).map(Number) : [];
+    if (!keys.length) { const f = 440 * Math.pow(2, (m - 69) / 12); osc(t, 'triangle', f, .45, len); osc(t, 'sine', f * 2, .1, len); return; }
+    const k = keys.reduce((b, x) => Math.abs(x - m) < Math.abs(b - m) ? x : b, keys[0]), buf = pianoBufs[k], rate = Math.pow(2, (m - k) / 12);
+    const src = ctx.createBufferSource(), g = ctx.createGain(), end = Math.min(t + len * 1.15 + .12, t + buf.duration / rate);
+    src.buffer = buf; src.playbackRate.value = rate;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.85, t + .004); g.gain.setValueAtTime(.85, Math.max(t + .01, end - .15)); g.gain.linearRampToValueAtTime(.0001, end);
+    src.connect(g); g.connect(bus); src.start(t); src.stop(end + .02);
+  }
+  async function playTune() {
+    const ph = R && R.tune; if (!ph || !ctx || !ph.p) return;
+    R.hold = ctx.currentTime + 4 * (60 / bpm()) + 2;   // the next rhythm waits until the notes are done
+    const bt = $('#gTuneBtn'); if (bt) { bt.disabled = true; setTimeout(() => { if (bt) bt.disabled = false; }, 4 * (60 / bpm()) * 1000); }
+    const sorted = ph.p.slice().sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
+    if (!pianoBufs) { await loadPiano(); }
+    const spb = 60 / bpm(), t0 = ctx.currentTime + .06; R.hold = t0 + 4 * spb + .5;
+    ph.n.forEach((x, k, n) => pianoNote(ph.p[k] + sh, t0 + swung(x) * spb, Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
   }
   function finish(b) {
     if (b.role !== 'answer' && b.role !== 'play') return;
@@ -297,7 +341,7 @@
   function start(cal) {
     audio(); loadRhythms();
     R = { next: ctx.currentTime + .15, i: 0, phase: 0, bars: [], shown: -1, v: { silent: false, left: 2, len: 1 }, cal: cal ? [] : null };
-    $('#gScore').textContent = ''; $('#gScore').className = 'gsub'; passes = misses = 0; paintLv();
+    $('#gScore').textContent = ''; $('#gScore').className = 'gsub'; $('#gTune').innerHTML = ''; passes = misses = 0; paintLv();
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(frame);
     $('#play').textContent = 'Stop'; $('#play').classList.add('on');
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
@@ -307,7 +351,7 @@
     clearInterval(timer); cancelAnimationFrame(raf); bus.disconnect(); R = null;
     try { wake && wake.release(); } catch (e) {} wake = null;
     $('#play').textContent = 'Start'; $('#play').classList.remove('on');
-    $('#gNow').textContent = 'Step on every beat'; $('#gSub').textContent = 'Press Start. One bar of count-in.'; $('#lane').innerHTML = ''; $('#gPlay').textContent = '';
+    $('#gNow').textContent = 'Step on every beat'; $('#gSub').textContent = 'Press Start. One bar of count-in.'; $('#lane').innerHTML = ''; $('#gPlay').textContent = ''; $('#gTune').innerHTML = '';
   }
   function endCal() {
     const a = R.cal.slice().sort((p, q) => p - q); stop();
