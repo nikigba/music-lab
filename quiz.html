@@ -35,6 +35,12 @@ h1{font-size:26px;margin:4px 0 0;letter-spacing:-.01em}
 .stars{font-size:34px;color:var(--gold);letter-spacing:4px}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--muted)}
 .up{color:var(--good)}.dn{color:var(--bad)}
+.gbx{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.gb{min-width:50px;height:60px;padding:0 6px;border:2px solid var(--line);border-radius:12px;background:#1b1612;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 20px var(--font)}
+.gb.blank{border-style:dashed;border-color:#5a4a33;color:var(--gold)}.gb.cur{border-style:solid;border-color:var(--gold);background:#2a2114}
+.gb.ok{border-color:var(--good);background:#1d2b23}.gb.bad{border-color:var(--bad);background:#2d1a15}.gb small{font-size:12px;color:var(--good);height:13px}
+.gopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.gopts button{min-height:58px;border:2px solid var(--line);background:#1f1914;color:var(--fg);border-radius:14px;font:700 20px var(--font);cursor:pointer}
 .pop{animation:pop .35s ease}
 @keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
 .shake{animation:shake .35s ease}
@@ -42,7 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;bord
 a.lnk{color:var(--gold)}
 </style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14110f"><script src="sw-reg.js"></script>
 </head><body><div class="wrap" id="app"></div>
-<script src="piano.js"></script><script src="drone.js"></script><script src="baby-tunes.js"></script>
+<script src="piano.js"></script><script src="drone.js"></script><script src="baby-tunes.js"></script><script src="cell-library.js"></script>
 <script>
 /* Today's Quiz: 8 questions + a boss, built from what Today's Practice says you did.
    Types: far (how far from home), iiv (name the V triad), cell (name the cell), next (which bar comes next), tap (echo a rhythm).
@@ -113,7 +119,7 @@ function cellMidis(txt,base){const ds=txt.split(' · ').map(x=>DEG[x]);const out
 
 /* ---------- question generators: (rng, hard) → {tag,prompt,options?,play,explain} ---------- */
 const GEN={};
-const AREA_HREF={far:'home-away.html',iiv:'iiv-trips.html',cell:'home-base.html',ct:'triad-trainer.html',inv:'triad-trainer.html',trk:'triad-palette.html',next:'baby.html',tap:'metronome.html'};
+const AREA_HREF={far:'home-away.html',iiv:'iiv-trips.html',cell:'home-base.html',ct:'triad-trainer.html',inv:'triad-trainer.html',gap:'home-base.html',trk:'triad-palette.html',next:'baby.html',tap:'metronome.html'};
 GEN.far=(r,hard)=>{
   const cats=['Home','Close','Away','Far'],hint=['all 3 home notes','2 home notes','1 home note','no home notes'];
   const pool=[[0,'M'],[4,'m'],[9,'m'],[5,'M'],[7,'M'],[2,'m'],[11,'d'],[10,'M'],[8,'M'],[3,'M'],[1,'M'],[5,'m'],[7,'m'],[9,'d'],[2,'d'],[6,'M']];
@@ -191,6 +197,28 @@ GEN.inv=(r,hard)=>{
     play(){const t=ctx.currentTime+.15;ms.forEach((m,i)=>piano(m,t+i*.32,1.2,.8));ms.forEach(m=>piano(m,t+1.3,1.4,.7));return 2.8;},
     explain:`It was ${trName(rt,q)} in ${inv===1?'1st':'2nd'} inversion: ${ms.map(m=>DEGN[m%12]).join(' · ')} from the bottom. The 4th sits between the ${inv===1?'top':'bottom'} two notes of that stack, so the root is ${where}: ${DEGN[rootPc]}.`};
 };
+
+/* real licks (cell-library.js) with one or several notes blanked: hear the lick, choose the missing notes as numbers from the chord's root */
+const PCL={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function parseChordQ(ch){const m=/^([A-G])([b#♭♯]?)(.*)$/.exec(ch);if(!m)return null;let root=PCL[m[1]];if(m[2]==='b'||m[2]==='♭')root=(root+11)%12;else if(m[2]==='#'||m[2]==='♯')root=(root+1)%12;
+  const q=m[3];if(/aug|\+|♭9|dim|°|ø|m(?!a)/.test(q))return null;
+  if(/ma7|maj7|Δ/.test(q))return{root,tones:[0,4,7,11],qn:'major 7th'};if(/7|9/.test(q))return{root,tones:[0,4,7,10],qn:'dominant 7th'};return{root,tones:[0,4,7,9],qn:'major 6th'};}
+let LICKQ=null;
+function lickPool(){if(LICKQ)return LICKQ;const seen=new Set();LICKQ=[];const L=window.CELL_LIB||{};
+  for(const k of Object.keys(L).sort())for(const x of L[k]){const id=x.src+'|'+x.bar;if(seen.has(id))continue;seen.add(id);const c=parseChordQ(x.ch);if(!c)continue;const notes=x.l.filter(n=>n[0]!=null);if(notes.length<6||notes.length>9)continue;LICKQ.push({l:x.l,c});}
+  return LICKQ;}
+GEN.gap=(r,hard)=>{
+  const pool=lickPool();const lk=pick(r,pool),c=lk.c;const spb=60/110;
+  const notes=[];let acc=0;lk.l.forEach(([m,d])=>{if(m!=null)notes.push({m,t:acc,d,rel:((m-c.root)%12+12)%12});acc+=d;});
+  const nb=hard?3:(r()<.5?1:2);const idxs=shuffle(r,notes.map((n,i)=>i)).slice(0,nb).sort((a,b)=>a-b);
+  const blanks=idxs.map(i=>{const cor=notes[i].rel;const near=[];for(const dlt of [1,-1,2,-2,3,-3,4,-4,5])near.push(((cor+dlt)%12+12)%12);
+    const dec=shuffle(r,[...new Set(near)].filter(x=>x!==cor)).slice(0,3);return{i,cor,opts:shuffle(r,[cor,...dec])};});
+  return{tag:'Missing notes',gap:true,options:[],notes,blanks,cho:c,
+    prompt:`Hear the ${DEGN[c.root]} chord (${c.qn}) and then the line. Numbers count from the chord's root. Fill the ${nb>1?nb+' empty boxes':'empty box'}.`,drone:false,
+    play(){const t=ctx.currentTime+.15;piano(36+c.root,t,1.6,.7);c.tones.forEach((x,i)=>piano(48+c.root+x,t+i*.1,1.2,.55));
+      const t0=t+1.5;notes.forEach(n=>piano(n.m,t0+n.t*spb,Math.max(.25,n.d*spb),.95));return 1.5+acc*spb+.2;},
+    explain:`The missing note${nb>1?'s were':' was'} ${blanks.map(b=>DEGN[b.cor]).join(', ')}.`};
+};
 const RH=[[0,3,4,7],[0,2,3,6],[1,3,5,7],[0,1,4,6,7],[0,3,5],[0,2,4,5],[2,3,6,7],[0,3,4,6],[1,4,5],[0,2,5,7]];
 GEN.tap=(r,hard)=>{
   const p=pick(r,RH);const bpm=hard?96:78;
@@ -203,14 +231,14 @@ GEN.tap=(r,hard)=>{
       later(.3+16*spb+.25,()=>q.finishTap&&q.finishTap());return .3+16*spb;},
     explain:''};
 };
-const TYPE_TAG={far:'Triads',iiv:'ii–V',cell:'Cells',ct:'Chord tones',trk:'Triads in any key',inv:'Inversions',next:'Baby tunes',tap:'Rhythm'};
+const TYPE_TAG={far:'Triads',iiv:'ii–V',cell:'Cells',ct:'Chord tones',trk:'Triads in any key',inv:'Inversions',gap:'Missing notes',next:'Baby tunes',tap:'Rhythm'};
 
 /* ---------- picking today's questions ---------- */
 let state=jget('practice:state',{days:{}});
-const MAP={baby:['next'],tunes:['next'],ear:['far','cell','ct','inv'],triads:['far','iiv','trk','ct','inv'],rhythm:['tap'],free:['cell','ct']};
+const MAP={baby:['next'],tunes:['next'],ear:['far','cell','ct','inv','gap'],triads:['far','iiv','trk','ct','inv','gap'],rhythm:['tap'],free:['cell','ct','gap']};
 const ANAME={baby:'Baby',tunes:'Tunes',ear:'Ear',triads:'Triads',rhythm:'Rhythm',free:'Free improv'};
 function plan(){
-  const w={far:1.5,iiv:1.5,cell:2,ct:2,trk:2,inv:1.5,next:0,tap:.4},used=new Set();
+  const w={far:1.5,iiv:1.5,cell:2,ct:2,trk:2,inv:1.5,gap:2,next:0,tap:.4},used=new Set();
   [dkey(),dkey(new Date(Date.now()-DAY))].forEach((k,ix)=>{const d=state.days&&state.days[k];if(!d)return;
     d.plan.forEach((a,j)=>{if(d.done[j]&&MAP[a]){used.add(a);MAP[a].forEach(t=>{w[t]+=ix?1:3;});}});});
   return{w,used:[...used]};
@@ -250,15 +278,27 @@ function show(){
   <div class="card pop"><span class="tag${q.boss?' boss':q.again?' again':''}">${q.boss?'Boss · one listen':q.again?'Back again · '+q.tag:q.tag}</span>
   <div class="prompt">${q.prompt}</div>
   <div class="row" style="margin-top:8px"><button class="btn" id="hear">▶ ${q.tap?'Start':'Hear it'}</button><span class="sub" id="say"></span></div>
-  ${q.tap?`<button class="pad" id="pad">TAP</button>`:`<div class="opts" id="opts"></div>`}
+  ${q.tap?`<button class="pad" id="pad">TAP</button>`:q.gap?`<div id="gap"></div>`:`<div class="opts" id="opts"></div>`}
   <div class="fb" id="fb"></div><div class="row"><button class="btn pri" id="next" style="display:none">Next</button></div></div>`;
   $('#hear').onclick=()=>hear(q);
-  if(!q.tap){const o=$('#opts');q.options.forEach((op,k)=>{const d=document.createElement('div');d.className='opt';
+  if(q.gap){q.cur=0;q.picks=[];gapDraw(q);}
+  else if(!q.tap){const o=$('#opts');q.options.forEach((op,k)=>{const d=document.createElement('div');d.className='opt';
     d.innerHTML=(op.play?`<button class="pl" aria-label="Play ${op.label}">▶</button>`:'')+`<button class="pick">${op.label}</button>`;
     if(op.play)$('.pl',d).onclick=()=>{if(q.done&&0)return;audio();stopAll();op.play();};
     $('.pick',d).onclick=()=>{if(q.done)return;if(q.options.some(x=>x.play)&&false)return;answer(q,op.correct,d,op);};
     o.appendChild(d);});}
   else{const pad=$('#pad');pad.addEventListener('pointerdown',e=>{e.preventDefault();tapDown(q,e);});}
+}
+
+function gapDraw(q){
+  const bl=q.blanks,cur=q.cur,fin=q.done;
+  const boxes=q.notes.map((n,i)=>{const b=bl.findIndex(x=>x.i===i);
+    if(b<0)return`<div class="gb">${DEGN[n.rel]}</div>`;
+    if(fin){const ok=q.picks[b]===n.rel;return`<div class="gb ${ok?'ok':'bad'}">${q.picks[b]!=null?DEGN[q.picks[b]]:''}<small>${ok?'':DEGN[n.rel]}</small></div>`;}
+    return`<div class="gb blank${b===cur?' cur':''}">${q.picks[b]!=null?DEGN[q.picks[b]]:'?'}</div>`;}).join('');
+  $('#gap').innerHTML=`<div class="gbx">${boxes}</div>`+(fin?'':`<div class="gopts">${bl[cur].opts.map(o=>`<button data-v="${o}">${DEGN[o]}</button>`).join('')}</div>`);
+  if(!fin)document.querySelectorAll('.gopts button').forEach(b=>b.onclick=()=>{if(q.done)return;q.picks[cur]=+b.dataset.v;
+    if(cur<bl.length-1){q.cur++;gapDraw(q);}else{const ok=bl.every((x,k)=>q.picks[k]===x.cor);q.done=false;answer(q,ok,null,null);}});
 }
 async function hear(q){
   audio();if(q.done)return;if(q.plays>=q.maxPlays)return;q.plays++;stopAll();
@@ -287,6 +327,7 @@ function answer(q,ok,el,op){
     const l=$('#lives');if(l){l.innerHTML=livesHtml();l.classList.add('shake');}}
   document.querySelectorAll('.opt').forEach((d,k)=>{const b=$('.pick',d);if(q.options[k].correct)b.classList.add('right');else if(d===el)b.classList.add('wrong');});
   const pad=$('#pad');if(pad)pad.disabled=true;
+  if(q.gap)gapDraw(q);
   $('#fb').innerHTML=(ok?'<b class="g">'+pick(Math.random,['Yes!','Got it.','Nice ear.','Exactly.'])+'</b> ':'<b class="b">Not this time.</b> ')+q.explain+(ok?'':' <span class="sub">It will come back in a later quiz.</span>');
   $('#hear').disabled=true;
   const nx=$('#next');nx.style.display='';nx.textContent=(R.lives<=0||R.i>=R.qs.length-1)?'See result':'Next';
