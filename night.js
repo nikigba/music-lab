@@ -177,7 +177,7 @@
         if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
         if (phase === 0) L3.forEach(x => wood(x));
         if (w === 0) {
-          at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], phase === 0 ? '' : null));
+          at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], null));   // keep the last round's result on screen
           if (phase === 1) this.res = { t0: t, L: [], R: [] };
         }
         if (phase > 0) { this.res.L.push(...L2); this.res.R.push(...L3); }
@@ -191,7 +191,7 @@
         const l = score('L'), rr = score('R');
         const n = r.L.length + r.R.length, tot = this.tot; tot.h += l + rr; tot.n += n; tot.r++;
         const pct = Math.round(100 * tot.h / tot.n);
-        say(null, null, `The 2: ${l} of ${r.L.length}. The 3: ${rr} of ${r.R.length}.${l + rr === n ? ' ✨ Perfect round!' : ''} Total ${tot.h} of ${tot.n} (${pct}%) over ${tot.r} round${tot.r > 1 ? 's' : ''}.`);
+        say(null, null, `Last round · The 2: ${l} of ${r.L.length}. The 3: ${rr} of ${r.R.length}.${l + rr === n ? ' ✨ Perfect round!' : ''} Total ${tot.h} of ${tot.n} (${pct}%) over ${tot.r} round${tot.r > 1 ? 's' : ''}.`);
         if (l + rr === n) celebrate();
         this.taps = [];
       }
