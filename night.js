@@ -17,7 +17,7 @@
   #night #nBpm{min-width:70px;text-align:center;font:700 20px Fraunces,Georgia,serif;color:#a98445}
   #night #nNow{text-align:center;font:700 30px Fraunces,Georgia,serif;color:#b58f4a;min-height:40px;margin-top:6px}
   #night #nSub{text-align:center;font-size:14px;color:#6f5830;min-height:36px;line-height:1.4}
-  #night #nScore{text-align:center;font-size:17px;font-weight:600;color:#a98445;min-height:48px;line-height:1.4}
+  #night #nScore{white-space:pre-line;text-align:center;font-size:17px;font-weight:600;color:#a98445;min-height:48px;line-height:1.4}
   #night #nPads{flex:1;display:flex;gap:10px;min-height:120px}
   #night #nPads button{flex:1;border:2px solid #2b2113;border-radius:22px;background:#070503;color:#5e4a26;font:700 18px Fraunces,Georgia,serif;touch-action:none}
   #night #nPads button.hit{background:#1a1409}
@@ -84,20 +84,20 @@
           click(t, pos === 0); if (pos === 0) buzz(t, 30);
           if (i === 0) at(t, () => say('Count in', 'Listen to the beat', ''));
         } else {
-          const j = i - 4, cyc = Math.floor(j / L), phase = cyc % 2, k = j % L;
+          const j = i - 4, r = j % (2 * L + 1), phase = r < L ? 0 : 1, k = phase ? r - L : r, bp = k % 4;   // silence is one beat longer: a grace beat to finish tapping
           if (phase === 0) {
-            click(t, pos === 0); if (pos === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, pos === 0 ? 30 : 15);
+            click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15);
             if (k === 0) at(t, () => say('Listen', 'Keep the beat in your body', null));
           } else {
-            if (k === 0) { this.sil = { t0: t, targets: [], j0: j }; at(t, () => say('Silent', 'Tap on every beat. Keep the tempo in your head', '')); }
-            this.sil.targets.push(t);
-            if (k === L - 1) { const s = this.sil; at(t + spb * .6, () => this.judge(s)); }
+            if (k === 0) { tone(t, 'sine', 900, .22, .06); this.sil = { t0: t, targets: [], j0: j }; at(t, () => say('Silent', 'The soft tick is beat 1. Tap on it, then every beat. Keep the tempo in your head', '')); }
+            if (k < L) this.sil.targets.push(t);   // beat L + 1 is a grace beat, not scored
+            if (k === L) { const s = this.sil; at(t + spb, () => this.judge(s)); }
           }
         }
         return spb;
       },
       judge(s) {
-        const taps = this.taps.filter(x => x > s.t0 - spb * .45 && x < s.targets[s.targets.length - 1] + spb * .6);
+        const taps = this.taps.filter(x => x > s.t0 - spb * .45 && x < s.targets[s.targets.length - 1] + spb * .95);
         const errs = [], hit = new Set(), used = new Set();   // each tap counts for one beat only
         s.targets.forEach((g, gi) => { let bi = -1, best = null; taps.forEach((x, n) => { if (used.has(n)) return; const e = x - g; if (Math.abs(e) < spb * .5 && (best === null || Math.abs(e) < Math.abs(best))) { best = e; bi = n; } }); if (bi >= 0) { used.add(bi); hit.add(gi + 1); errs.push(best); } });
         const missed = s.targets.map((g, i) => i + 1).filter(i => !hit.has(i));
@@ -106,7 +106,8 @@
         const drift = last - first;
         const way = Math.abs(last) < 25 ? 'right on the beat' : `${Math.abs(last)} ms ${last > 0 ? 'late' : 'early'}`;
         const miss = missed.length ? ` Missed beat${missed.length > 1 ? 's' : ''} ${missed.slice(0, 4).join(', ')}${missed.length > 4 ? '…' : ''}.` : '';
-        say(null, null, `${errs.length} of ${s.targets.length} taps${missed.length ? '' : ' ✨ every beat!'}.${miss} By the end you were ${way}. ${Math.abs(drift) < 25 ? 'Steady.' : drift > 0 ? 'You slowed down over the silence.' : 'You sped up over the silence.'}`);
+        const dots = s.targets.map((g, i) => (hit.has(i + 1) ? '●' : '○') + (i % 4 === 3 && i < s.targets.length - 1 ? '  ' : ' ')).join('').trim();
+        say(null, null, `${dots}\n${errs.length} of ${s.targets.length} taps${missed.length ? '' : ' ✨ every beat!'}.${miss} By the end you were ${way}. ${Math.abs(drift) < 25 ? 'Steady.' : drift > 0 ? 'You slowed down over the silence.' : 'You sped up over the silence.'}`);
         if (!missed.length) celebrate();
       }
     };
