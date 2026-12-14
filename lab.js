@@ -807,3 +807,27 @@
   const mount = () => { document.body.appendChild(host); connect(); setTimeout(processBuiltinUpdates, 400); };
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();
+
+/* Sliders must not move while you scroll the page: vertical swipes that start on a slider scroll the page,
+   and if the browser takes the touch for scrolling, the slider goes back to where it was. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = 'input[type=range]{touch-action:pan-y}';
+  (document.head || document.documentElement).appendChild(st);
+  let r = null;
+  const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  document.addEventListener('pointerdown', e => {
+    const el = e.target;
+    if (el && el.tagName === 'INPUT' && el.type === 'range') r = { el, v: el.value, x: e.clientX, y: e.clientY, moved: false };
+    else r = null;
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!r || e.pointerType === 'mouse') return;
+    const dx = Math.abs(e.clientX - r.x), dy = Math.abs(e.clientY - r.y);
+    if (!r.moved && dy > 10 && dy > dx * 1.2) r.moved = true;   // a vertical swipe, not a slider drag
+    if (r.moved && r.el.value !== r.v) { r.el.value = r.v; fire(r.el); }
+  }, true);
+  const end = e => { if (r && r.moved && r.el.value !== r.v) { r.el.value = r.v; fire(r.el); } r = null; };
+  document.addEventListener('pointerup', end, true);
+  document.addEventListener('pointercancel', end, true);
+})();
