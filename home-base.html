@@ -21,7 +21,7 @@
   .status{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--c,var(--mute));display:flex;justify-content:space-between;align-items:center}
   .status small{letter-spacing:.04em;text-transform:none;font-weight:500;color:var(--dim)}
   .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:64px;align-items:center;margin:20px 0 10px}
-  .chip{min-width:42px;height:54px;padding:0 8px;border-radius:12px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:24px;font-weight:600;color:var(--ink);background:#181512;transition:transform .12s,background .12s,border-color .2s}
+  .chip{cursor:pointer;min-width:42px;height:54px;padding:0 8px;border-radius:12px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:24px;font-weight:600;color:var(--ink);background:#181512;transition:transform .12s,background .12s,border-color .2s}
   .chip.dec{border-color:var(--dep);color:var(--dep)}
   .chip.on{transform:translateY(-4px) scale(1.06);background:var(--c,#333);color:#14110f;border-color:var(--c)}
   .chip.hid{color:var(--dim)}
@@ -1067,6 +1067,8 @@ keyTag(curKey);
 // the strip marks the away triad's notes as well as home's
 function ivStrip(){ document.querySelectorAll(".cell").forEach((c,i)=>c.classList.toggle("vt",MODE()==="iv"&&AW().pcs.includes(i))); }
 ivStrip();
+{ const ch=$("chips"); ch.addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c||c.classList.contains("hid")||c.dataset.s===undefined) return;   // tap a number to hear that single note
+    const k=(typeof shownKey!=="undefined"&&shownKey!=null)?shownKey:KEY(); preview([base(k)+(+c.dataset.s)],1.3); }); }
 { const tn=$("triName"); tn.style.cursor="pointer"; tn.style.webkitTapHighlightColor="transparent";   // tap the big triad number to hear that triad
   tn.addEventListener("click",()=>{ if(document.body.dataset.mode!=="tr") return; const id=tn.textContent.trim(); if(id&&id!=="?"&&window.thbAudition) window.thbAudition(id); }); }
 window.addEventListener("thb:mode",()=>{ if(playing||readyToTap) stop(false); queue=[]; ivStrip(); ivLabels(); $("triName").textContent=""; if(MODE()==="iv"){ ivLickCount(); if(iv.drill!=="3"&&!VLICKS) loadVLicks(); } });
@@ -1443,6 +1445,23 @@ function cancelVoices(now){
   voices=[];
 }
 function chord(ms,t,dur,vel){ ms.forEach((m,i)=>note(m,t+i*.012,dur,vel||.62)); }
+// Tap-to-hear: sounds some notes together right now. While Pause is on, the engine stays suspended (so nothing queued wakes up) and a separate context plays them.
+let sideCtx=null;
+function preview(ms,dur){
+  try{
+    if(typeof paused!=="undefined"&&paused&&ctx){
+      sideCtx=sideCtx||new (window.AudioContext||window.webkitAudioContext)(); if(sideCtx.state==="suspended") sideCtx.resume();
+      const t=sideCtx.currentTime+.03;
+      ms.forEach((m,i)=>{ const s=SAMPLE_KEYS.reduce((b,k)=>Math.abs(k-m)<Math.abs(b-m)?k:b,SAMPLE_KEYS[0]), buf=buffers[s]; if(!buf) return;
+        const src=sideCtx.createBufferSource(); src.buffer=buf; const rate=Math.pow(2,(m-s)/12); src.playbackRate.value=rate;
+        const g=sideCtx.createGain(), a=t+i*.012, end=Math.min(a+dur+.15,a+buf.duration/rate);
+        g.gain.setValueAtTime(0,a); g.gain.linearRampToValueAtTime(.7,a+.004); g.gain.setValueAtTime(.7,Math.max(a+.01,end-.2)); g.gain.linearRampToValueAtTime(.0001,end);
+        src.connect(g); g.connect(sideCtx.destination); src.start(a); src.stop(end+.02); });
+      return;
+    }
+    initAudio().then(()=>{ const now=ctx.currentTime; if(!playing) cancelVoices(now); chord(ms,now+.05,dur,.7); });
+  }catch(e){}
+}
 // The tanpura-style C drone from the other apps, looped and shifted to the key (never more than 6 semitones)
 const droneRate=k=>Math.pow(2,(k>5?k-12:k)/12);
 let droneKey=null, drones=[], KEYREC=null;   // KEYREC: [time, key] while planning the screen-off audio file
@@ -1553,7 +1572,7 @@ function render(it,hl,mode){
   $("triName").textContent = it.hideAll ? "?" : (it.triName||"");
   $("chips").innerHTML = it.line.map((x,i)=>{
     const h = (hideDep && x.dec) || it.hideAll;
-    return `<div class="chip${x.cell&&!h?" cn":""}${x.dec&&!h?" dec":""}${x.aw&&!h?" aw":""}${i===hl?" on":""}${h?" hid":""}">${h?"?":lab(x.s)}</div>`;
+    return `<div data-s="${x.s}" class="chip${x.cell&&!h?" cn":""}${x.dec&&!h?" dec":""}${x.aw&&!h?" aw":""}${i===hl?" on":""}${h?" hid":""}">${h?"?":lab(x.s)}</div>`;
   }).join("");
   $("desc").textContent = hideDep ? "What got added? Answer comes on the return." : it.desc;
   $("srcLine").textContent = it.lickSrc || "";
@@ -1940,10 +1959,9 @@ favUI();
   }
   function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
   // tapping a triad's name lets you hear it: the chord, then the arpeggio, over home's key (not while a session is playing)
-  // live=true: tapped on the big number while a session plays, so it sounds on top without cutting anything off
-  const audition=(id,live)=>{ try{ const t=id==="1"?HOMET:ALL[id]; if(!t||(playing&&!live)) return; initAudio().then(()=>{ const now=ctx.currentTime, b=base(KEY()), ns=blockNotes(t).map(x=>b+x);
-      if(!playing) cancelVoices(now); chord(ns,now+.05,1.4,.7); ns.concat(ns[0]+12).forEach((m,k)=>note(m,now+1.5+k*.28,.5,.85)); }); }catch(e){} };
-  window.thbAudition=id=>audition(id,true);
+  // tapping the big triad number plays that triad's chord (no arpeggio)
+  const audition=id=>{ try{ const t=id==="1"?HOMET:ALL[id]; if(!t) return; preview(blockNotes(t).map(x=>base(KEY())+x),1.6); }catch(e){} };
+  window.thbAudition=id=>audition(id);
   const toggle=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const id=b.dataset.id, i=T.sel.indexOf(id); if(i>=0) T.sel.splice(i,1); else T.sel.push(id); changed(); };
   document.getElementById("trOpen").onclick=toggle;
   // one chord volume for every triad (the chord struck with it, and the soft chord under its runs); read when a line is scheduled
