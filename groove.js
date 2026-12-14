@@ -159,7 +159,7 @@
   }
   let poolFull = false;
   async function loadRhythms() {
-    if (poolFull || loading || !window.MusicLab) return; loading = true; if (!pool) quickHeads();
+    if (poolFull || loading || !window.MusicLab) return; loading = true; if (!pool) quickHeads(); loadPiano();
     try {
       const all = await window.MusicLab.solos(), f = window.MusicLab.focus, got = [];
       // focus tunes first, so they are ready at once; a short pause between solos keeps the click steady
@@ -281,8 +281,8 @@
     pianoP = new Promise(res => {
       const go = () => { try {
         const buf = u => { const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
-        const out = {};
-        Promise.all(Object.entries(PIANO).map(([m, u]) => new Promise(r => ctx.decodeAudioData(buf(u), x => { out[m] = x; r(); }, () => r())))).then(() => { pianoBufs = out; res(); });
+        const out = {}; pianoBufs = out;   // usable as soon as the first samples are decoded
+        Promise.all(Object.entries(PIANO).map(([m, u]) => new Promise(r => ctx.decodeAudioData(buf(u), x => { out[m] = x; r(); }, () => r())))).then(() => res());
       } catch (e) { res(); } };
       if (typeof PIANO !== 'undefined') go();
       else { const sc = document.createElement('script'); sc.src = 'piano.js'; sc.onload = go; sc.onerror = () => res(); document.head.appendChild(sc); }
