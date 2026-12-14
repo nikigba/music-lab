@@ -2,7 +2,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:groove';
-  const S = Object.assign({ levels: true, level: 1, vanish: true, echo: true, click: '24', ride: true, swing: 62, judge: true, lat: 0, cal: false, bop: false, play: false, bopWho: ['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie'] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ levels: true, level: 1, vanish: true, echo: true, click: '24', ride: true, swing: 62, judge: true, lat: 0, cal: false, bop: false, heads: false, play: false, bopWho: ['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie'] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.calV !== 2) { S.cal = false; S.lat = 0; S.calV = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   // each level takes one more crutch away. drop = the backing goes silent on your turn
@@ -68,6 +68,7 @@
       <div class="row"><span class="lab">Shrinking click</span><div class="seg" id="gClick"><button data-v="off">Off</button><button data-v="24">2 &amp; 4</button><button data-v="4">Only 4</button><button data-v="8">Every 2 bars</button></div></div>
       ${sw('ride', 'Ride cymbal', 'Synthesized, not a recorded drummer')}
       </div><div class="row"><span class="lab">Swing <span id="gSw"></span></span><input class="vol" type="range" id="gSwing" min="50" max="72" aria-label="Swing"></div>
+      ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Billie’s Bounce and the like). Level 1 stays easy')}
       ${sw('bop', 'Bebop legends', 'Rhythms only from these players. Level 1 stays easy')}
       <div class="row" id="gBopWho" hidden style="flex-wrap:wrap;gap:6px">${['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie', 'Bud Powell', 'Fats Navarro'].map(n => `<button class="chip" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
       ${sw('play', 'Play it & change it', 'After you tap, a reminder to play the rhythm on your instrument, with a twist. Adds a bar of backing')}
@@ -105,7 +106,7 @@
     document.querySelectorAll('#gBopWho button').forEach(b => { const on = S.bopWho.includes(b.dataset.v); b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); });
     $('#gCalTxt').textContent = S.cal ? `Calibrated (${Math.round(S.lat * 1000)} ms delay)` : 'Using an estimated delay. Calibrate for accurate early/late';
   }
-  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S[b.dataset.g] = !S[b.dataset.g]; save(); paint(); });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S[b.dataset.g] = !S[b.dataset.g]; if (b.dataset.g === 'heads') last = null; save(); paint(); });
   document.querySelectorAll('#gClick button').forEach(b => b.onclick = () => { S.click = b.dataset.v; save(); paint(); });
   document.querySelectorAll('#gBopWho button').forEach(b => b.onclick = () => {
     const v = b.dataset.v, on = S.bopWho.includes(v);
@@ -146,7 +147,7 @@
     try {
       const all = await window.MusicLab.solos(), f = window.MusicLab.focus, got = [];
       // focus tunes first, so they are ready at once; a short pause between solos keeps the click steady
-      const bopRank = n => (S.bop && S.bopWho.some(w => n.includes(w)) ? 1 : 0);
+      const bopRank = n => (S.heads && /\(head\)/i.test(n) ? 2 : 0) + (S.bop && S.bopWho.some(w => n.includes(w)) ? 1 : 0);
       all.sort((a, b) => (bopRank(b.name) - bopRank(a.name)) || (f.is(b.name) - f.is(a.name)));
       for (let i = 0; i < all.length; i++) {
         got.push(...fromXml(all[i].xml, all[i].name));
@@ -158,8 +159,12 @@
   }
   const pick = () => {
     let p = (S.levels && lv().easy) || !pool ? BASIC : pool;
-    if (p === pool && S.bop) { const q = pool.filter(r => S.bopWho.some(w => r.from.includes(w))); if (q.length) p = q; }   // bebop legends only
-    else if (p === pool && window.MusicLab) p = window.MusicLab.focus.prefer(p, r => r.from);   // the Lab's 70 / 30 mix
+    if (p === pool) {
+      let q = pool;
+      if (S.heads) { const h = q.filter(r => /\(head\)/i.test(r.from)); if (h.length) q = h; }   // heads only
+      if (S.bop) { const h = q.filter(r => S.bopWho.some(w => r.from.includes(w))); if (h.length) q = h; }   // bebop legends only
+      p = (S.heads || S.bop) ? q : (window.MusicLab ? window.MusicLab.focus.prefer(p, r => r.from) : p);   // else the Lab's 70 / 30 mix
+    }
     let r; do r = p[Math.floor(Math.random() * p.length)]; while (p.length > 1 && r === last); return (last = r);
   };
   // move the off-beats late according to the swing setting; triplets stay where they are
