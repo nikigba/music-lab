@@ -69,7 +69,7 @@
       <div class="row"><span class="lab">Shrinking click</span><div class="seg" id="gClick"><button data-v="off">Off</button><button data-v="24">2 &amp; 4</button><button data-v="4">Only 4</button><button data-v="8">Every 2 bars</button></div></div>
       ${sw('ride', 'Ride cymbal', 'Synthesized, not a recorded drummer')}
       </div><div class="row"><span class="lab">Swing <span id="gSw"></span></span><input class="vol" type="range" id="gSwing" min="50" max="72" aria-label="Swing"></div>
-      ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Billie’s Bounce and the like)')}
+      ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Ornithology, Confirmation and the like)')}
       ${sw('bop', 'Bebop legends', 'Rhythms only from these players')}
       <div class="row" id="gBopWho" hidden style="flex-wrap:wrap;gap:6px">${['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie', 'Bud Powell', 'Fats Navarro'].map(n => `<button class="chip" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
       ${sw('play', 'Play it & change it', 'After you tap, a reminder to play the rhythm on your instrument, with a twist. Adds a bar of backing')}

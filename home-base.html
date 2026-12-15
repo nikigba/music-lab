@@ -26,6 +26,24 @@
   .chip.on{transform:translateY(-4px) scale(1.06);background:var(--c,#333);color:#14110f;border-color:var(--c)}
   .chip.hid{color:var(--dim)}
   .desc{text-align:center;color:var(--mute);font-size:14px;min-height:20px}
+
+  .srcplay{background:transparent;border:1px solid var(--line,#3a3a3c);color:var(--gold,#e0c27a);border-radius:999px;min-width:30px;min-height:26px;font-size:12px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0 8px}
+  #tuneView{position:fixed;inset:0;z-index:60;background:#0b0a09;color:#f2eee8;overflow:auto;padding:14px 14px 60px;font-family:inherit}
+  #tuneView[hidden]{display:none}
+  #tuneView .tvTop{display:flex;align-items:center;gap:8px;padding-left:58px;min-height:44px;position:sticky;top:0;background:#0b0a09;padding-bottom:8px;z-index:2}
+  #tuneView button{white-space:nowrap;font:inherit;background:#1a1612;color:#e9d3a0;border:1px solid #4a3920;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+  #tuneView .tvBack{font-weight:700}
+  #tuneView h2{font-size:18px;margin:6px 0 2px;font-weight:700}
+  #tuneView .tvSub{opacity:.65;font-size:12.5px;margin:0 0 10px}
+  #tuneView .tvCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
+  #tuneView .tvGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  #tuneView .tvBar{position:relative;border:1px solid #3a342c;border-radius:12px;min-height:84px;padding:6px 6px 5px;background:#14110f;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+  #tuneView .tvBar .n{font-size:10px;opacity:.5}
+  #tuneView .tvBar .c{font-size:16px;font-weight:700;line-height:1.15}
+  #tuneView .tvBar .m{font-size:10.5px;opacity:.75;letter-spacing:.02em;word-break:break-word}
+  #tuneView .tvBar.on{outline:2px solid #e9b96e;background:#2a2218}
+  #tuneView .tvBar.src{border-color:#e9b96e}
+  #tuneView .q-maj{border-top:4px solid #e9c46a}#tuneView .q-min{border-top:4px solid #6fa8dc}#tuneView .q-dom{border-top:4px solid #e08a5a}#tuneView .q-dim{border-top:4px solid #b48ad8}
   .srcline{text-align:center;color:var(--mute);opacity:.75;font-size:11.5px;min-height:16px;margin-top:3px;letter-spacing:.01em}
   .strip{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:18px}
   .cell{height:34px;border-radius:6px;background:#181512;border:1px solid var(--line);font-size:10px;color:var(--dim);display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;transition:background .1s}
@@ -204,7 +222,7 @@
     <div class="tri" id="triName"></div>
     <div class="chips" id="chips"><div class="chip">1</div><div class="chip">3</div><div class="chip">5</div></div>
     <div class="desc" id="desc">Drone + home + departures</div>
-    <div class="srcline" id="srcLine"></div>
+    <div class="srcline"><span id="srcLine"></span> <button id="srcPlay" class="srcplay" type="button" hidden aria-label="Open this head bar by bar">▶</button></div>
     <div class="strip" id="strip"></div>
     <button class="favbtn" id="favBtn" aria-label="Save this lick to favorites">☆ Save lick</button>
     <div class="ans m-iv d3" id="ansRow"><button class="h" data-a="I" disabled>Home · <span class="ivI">C</span></button><button class="a" data-a="V" disabled>Away · <span class="ivV">G</span></button></div>
@@ -866,7 +884,8 @@ if(headsOnly) setTimeout(()=>loadLicks().then(headsUI),0);
 function loadLicks(){
   if(lickLoad) return lickLoad;
   lickLoad=(async()=>{
-    if(!window.MusicLab){ LICKS=[]; return; }
+    if(!window.MusicLab){ for(let i=0;i<40&&!window.MusicLab;i++) await new Promise(r=>setTimeout(r,250)); }   // the library script may still be loading at startup
+    if(!window.MusicLab){ LICKS=[]; lickLoad=null; return; }
     try{
       const solos=await window.MusicLab.solos(), all=[];
       solos.forEach(so=>{ try{ all.push(...findLicks(parseSoloNotes(so.xml),so)); }catch(e){} });
@@ -1613,7 +1632,7 @@ function render(it,hl,mode){
     return `<div data-s="${x.s}" class="chip${x.cell&&!h?" cn":""}${x.dec&&!h?" dec":""}${x.aw&&!h?" aw":""}${i===hl?" on":""}${h?" hid":""}">${h?"?":lab(x.s)}</div>`;
   }).join("");
   $("desc").textContent = hideDep ? "What got added? Answer comes on the return." : it.desc;
-  $("srcLine").textContent = it.lickSrc || "";
+  $("srcLine").textContent = it.lickSrc || ""; $("srcPlay").hidden = !(it.L && it.L.head); window.tuneLick = it.L || null;
   if(mode!=="you") showFav(it.L||null);
   document.querySelectorAll(".cell").forEach(c=>c.classList.remove("on"));
   if(hl>=0 && !it.hideAll && !(hideDep && it.line[hl].dec)){ const el=$("cell"+(((it.line[hl].s%12)+12)%12)); el && el.classList.add("on"); }
@@ -2169,6 +2188,75 @@ favUI();
 </script>
 
 <script src="lab.js"></script>
+
+<div id="tuneView" hidden>
+  <div class="tvTop"><button class="tvBack" id="tvBack" type="button">← Home triads</button><button id="tvPlayAll" type="button">▶ Play all</button><button id="tvStop" type="button">■</button></div>
+  <h2 id="tvTitle"></h2>
+  <p class="tvSub" id="tvSub">Tap a bar to hear its chord with the melody on top.</p>
+  <div class="tvCtl"><button id="tvSlow" type="button">−</button><span id="tvTempo" style="min-width:74px;text-align:center"></span><button id="tvFast" type="button">+</button></div>
+  <div class="tvGrid" id="tvGrid"></div>
+  <p class="tvSub" style="margin-top:14px">Colour bar on top: gold = major, blue = minor, orange = dominant, purple = diminished. The highlighted outline is the bar your lick came from.</p>
+</div>
+<script>
+(function(){
+  const NAMES=["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const KIND={major:["",[0,4,7],"maj"],minor:["m",[0,3,7],"min"],dominant:["7",[0,4,7,10],"dom"],"major-seventh":["Δ7",[0,4,7,11],"maj"],"minor-seventh":["m7",[0,3,7,10],"min"],
+    "half-diminished":["m7♭5",[0,3,6,10],"dim"],diminished:["°",[0,3,6],"dim"],"diminished-seventh":["°7",[0,3,6,9],"dim"],augmented:["+",[0,4,8],"dom"],
+    "dominant-ninth":["9",[0,4,7,10],"dom"],"major-sixth":["6",[0,4,7,9],"maj"],"minor-sixth":["m6",[0,3,7,9],"min"],"dominant-13th":["13",[0,4,7,10],"dom"],"minor-major":["m(maj7)",[0,3,7,11],"min"],"suspended-fourth":["sus4",[0,5,7],"dom"]};
+  const info=k=>KIND[k]||(/minor/.test(k)?["m",[0,3,7],"min"]:/dominant/.test(k)?[k,[0,4,7,10],"dom"]:/dim/.test(k)?[k,[0,3,6],"dim"]:[k||"",[0,4,7],"maj"]);
+  let bars=[],srcBar=0,tempo=120,timers=[],cur=null;
+  const q=id=>document.getElementById(id);
+  function chordMidis(pc,iv){ const out=[36+pc]; iv.forEach(i=>{ let m=48+pc+i; while(m<52) m+=12; while(m>70) m-=12; out.push(m); }); return out; }
+  function clearT(){ timers.forEach(clearTimeout); timers=[]; q("tvGrid").querySelectorAll(".on").forEach(e=>e.classList.remove("on")); }
+  function playBar(i,after){
+    initAudio(); if(ctx.state==="suspended") ctx.resume();
+    const b=bars[i], spb=60/tempo, t0=ctx.currentTime+.06, el=q("tvGrid").children[i];
+    if(el) el.classList.add("on");
+    b.chords.forEach((c,k)=>{ const nx=b.chords[k+1], dur=((nx?nx.off:4)-c.off)*spb; chord(chordMidis(c.pc,info(c.kind)[1]),t0+c.off*spb,dur*.95,.55); });
+    b.notes.forEach(n=>note(n.midi,t0+n.off*spb,Math.max(.12,n.dur*spb*.92),.9));
+    timers.push(setTimeout(()=>{ if(el) el.classList.remove("on"); if(after) after(); },4*spb*1000));
+  }
+  function playFrom(i){ clearT(); if(i>=bars.length) return; playBar(i,()=>playFrom(i+1)); }
+  function build(parsed,lick){
+    const byBar={}, ch=parsed.chords.slice().sort((a,b)=>a.q-b.q), nb=Math.max(...parsed.notes.map(n=>n.bar),...ch.map(c=>c.bar),1);
+    let last=null; bars=[];
+    for(let b=1;b<=nb;b++){
+      const cs=ch.filter(c=>c.bar===b).map(c=>({pc:c.root,kind:c.kind,off:Math.max(0,Math.min(3.9,c.q-(b-1)*4))}));
+      if(!cs.length&&last) cs.push({pc:last.pc,kind:last.kind,off:0}); else if(cs.length&&cs[0].off>0.01&&last) cs.unshift({pc:last.pc,kind:last.kind,off:0});
+      if(cs.length) last=cs[cs.length-1];
+      const ns=parsed.notes.filter(n=>n.bar===b).map(n=>({midi:n.midi,off:Math.max(0,n.q-(b-1)*4),dur:n.dur}));
+      bars.push({chords:cs,notes:ns});
+    }
+  }
+  function draw(){
+    q("tvGrid").innerHTML=bars.map((b,i)=>{
+      const sym=b.chords.map(c=>NAMES[c.pc]+info(c.kind)[0]).join("  "), cls=b.chords.length?"q-"+info(b.chords[0].kind)[2]:"";
+      return `<button class="tvBar ${cls}${i+1===srcBar?" src":""}" data-i="${i}" type="button"><span class="n">${i+1}</span><span class="c">${sym||"–"}</span><span class="m">${b.notes.length} notes</span></button>`;
+    }).join("");
+    q("tvTempo").textContent=tempo+" bpm";
+  }
+  async function openTune(L){
+    if(!L||!window.MusicLab) return;
+    try{ if(typeof playing!=="undefined"&&playing) stop(); }catch(e){}
+    const solos=await MusicLab.solos();
+    const so=solos.find(s=>(s.id||"")===L.solo)||solos.find(s=>String(L.src).indexOf(s.name)===0)||solos.find(s=>(s.name||"").indexOf(String(L.src).split(", bar")[0])>=0);
+    if(!so){ return; }
+    build(parseSoloFull(so.xml),L);
+    srcBar=+((String(L.src).match(/bar (\d+)/)||[])[1]||0);
+    q("tvTitle").textContent=so.name||String(L.src).split(", bar")[0];
+    draw(); q("tuneView").hidden=false; q("tuneView").scrollTop=0;
+    const el=q("tvGrid").children[srcBar-1]; if(el) el.scrollIntoView({block:"center"});
+  }
+  function closeTune(){ clearT(); q("tuneView").hidden=true; }
+  q("srcPlay").onclick=()=>openTune(window.tuneLick);
+  q("tvBack").onclick=closeTune;
+  q("tvStop").onclick=clearT;
+  q("tvPlayAll").onclick=()=>playFrom(0);
+  q("tvSlow").onclick=()=>{ tempo=Math.max(50,tempo-10); q("tvTempo").textContent=tempo+" bpm"; };
+  q("tvFast").onclick=()=>{ tempo=Math.min(240,tempo+10); q("tvTempo").textContent=tempo+" bpm"; };
+  q("tvGrid").onclick=e=>{ const b=e.target.closest(".tvBar"); if(!b) return; clearT(); playBar(+b.dataset.i); };
+})();
+</script>
 </body>
 </html>
 
