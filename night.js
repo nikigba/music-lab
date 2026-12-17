@@ -1,9 +1,9 @@
-/* Night mode: a black screen, optional vibration, and three games that train your sense of time without an instrument.
-   Vanishing beat · Tempo guess · 3 against 2 */
+/* Night mode: a black screen, optional vibration, and four games that train your sense of time without an instrument.
+   Vanishing beat · Tempo guess · 3 against 2 · Double time */
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, hear: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -31,9 +31,10 @@
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
   document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden><div id="nGlow"></div>
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
-      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button></div></div>
+      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
-      <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
+      <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div>
+      <div class="nseg" id="nHear"><button data-v="1">Hear my taps</button><button data-v="0">Mute my taps</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
       <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
@@ -176,6 +177,7 @@
         if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
         if (phase === 0) L3.forEach(x => wood(x));
         if (w === 0) {
+          at(t, () => { this.ph = phase; });
           at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], null));   // keep the last round's result on screen
           if (phase === 1) this.res = { t0: t, L: [], R: [] };
         }
@@ -196,6 +198,50 @@
     };
   }
 
+  /* ---------- double time ---------- */
+  // The click stays at the set tempo. Four steps of 2 bars each: normal time, double time with every tick, double time with only the clicks, double time silent.
+  function gameDouble() {
+    const spb = 60 / S.bpm, h = spb / 2;
+    const SEG = [['Normal', 'Normal time', 'Tap on every click'],
+      ['Every tick', 'Double time', 'Tap on every tick: two taps for each click'],
+      ['Clicks only', 'Double time', 'The ticks in between are gone. Keep them going yourself'],
+      ['Silent', 'Double time, silent', 'The soft tick is beat 1. Keep the double-time pulse in your head']];
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
+      step(t) {
+        const i = this.i++, seg = Math.floor(i / 16) % 4, w = i % 16, onClick = w % 2 === 0, db = w % 4 === 0;   // db: beat 1 of a double-time bar
+        if (w === 0) { this.cur = { seg, targets: [], t0: t, p: seg === 0 ? spb : h }; at(t, () => say(SEG[seg][1], SEG[seg][2], null)); }
+        const c = this.cur;
+        if (seg === 0) {
+          if (onClick) {
+            const a = w % 8 === 0; click(t, a); if (a ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, a ? 30 : 15);
+            if (!(i < 4)) c.targets.push(t);   // the first two clicks are the count-in
+          }
+        } else {
+          c.targets.push(t);
+          if (seg === 1) { if (db) click(t, true); else if (onClick) click(t, false); else tone(t, 'sine', 1100, .18, .04); }
+          if (seg === 2 && onClick) click(t, db);
+          if (seg === 3 && w === 0) tone(t, 'sine', 900, .22, .06);
+          if (seg < 3 ? (db ? S.buzz !== 'off' : onClick && S.buzz === 'all') : (w === 0 && S.buzz !== 'off')) buzz(t, db ? 30 : 15);
+        }
+        if (w === 15) { const last = c.targets[c.targets.length - 1]; at(last + .9 * c.p, () => this.judge(c)); }
+        return h;
+      },
+      judge(c) {
+        const p = c.p, win = p * .4, n = c.targets.length, errs = []; let hit = 0;
+        const taps = this.taps.filter(x => x > c.t0 - p && x < c.targets[n - 1] + p);
+        c.targets.forEach(g => { let best = null, bt = null; taps.forEach(x => { if (this.used.has(x)) return; const e = x - g; if (Math.abs(e) < win && (best === null || Math.abs(e) < Math.abs(best))) { best = e; bt = x; } }); if (bt !== null) { this.used.add(bt); errs.push(best); hit++; } });
+        this.taps = this.taps.filter(x => x > c.targets[n - 1] - p);
+        if (c.seg === 0) this.lines = [];
+        const perfect = hit === n;
+        let line = `${SEG[c.seg][0]}: ${hit} of ${n}${perfect ? ' ✨' : ''}`;
+        if (c.seg === 3 && errs.length >= 4) { const last = ms(errs[errs.length - 1]), first = ms(errs[0]); line += Math.abs(last - first) < 25 ? ' · steady' : last > first ? ' · you slowed down' : ' · you sped up'; }
+        this.lines.push(line); say(null, null, this.lines.join('\n'));
+        if (c.seg === 3 && perfect) celebrate();
+      }
+    };
+  }
+
   function polyLabels(sw) {
     const L = $('#nPadL'), Rr = $('#nPadR');
     L.textContent = sw ? '3' : '2'; Rr.textContent = sw ? '2' : '3';
@@ -204,7 +250,7 @@
   }
 
   /* ---------- engine ---------- */
-  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), demo: () => gamePoly(true) };
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, demo: () => gamePoly(true) };
   function pump() {
     if (!R) return;
     while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
@@ -229,7 +275,8 @@
   const GAME_TXT = {
     vanish: ['Vanishing beat', 'The click plays, then goes silent. Keep tapping every beat, and see how far you drift'],
     guess: ['Tempo guess', 'It plays 8 beats. Then you tap the same tempo with no click'],
-    poly: ['3 against 2', 'Left thumb taps 2 evenly, right thumb taps 3 evenly. Both land together on beat 1']
+    poly: ['3 against 2', 'Left thumb taps 2 evenly, right thumb taps 3 evenly. Both land together on beat 1'],
+    double: ['Double time', 'The click stays put. You feel twice as fast: normal, then double with every tick, then half the ticks, then silent']
   };
 
   /* ---------- taps ---------- */
@@ -237,8 +284,9 @@
     if (!R) return;
     const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
     const t = heard - lag();
-    if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo) (lg === 'R' ? padR : padL)(ctx.currentTime); }
+    if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo || (S.hear && (R.ph === 2 || (R.ph === 1 && lg === 'R')))) (lg === 'R' ? padR : padL)(ctx.currentTime); }   // you hear your own taps when no click is covering them
     else if (S.game === 'vanish') R.taps.push(t);
+    else if (S.game === 'double') { R.taps.push(t); if (S.hear && R.cur && R.cur.seg >= 2) padL(ctx.currentTime); }   // once the ticks thin out you hear your own taps
     else if (R.onTap) R.onTap(t);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
   }
@@ -259,6 +307,8 @@
     document.querySelectorAll('#nGame button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.game));
     document.querySelectorAll('#nSound button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.sound ? '1' : '0')));
     document.querySelectorAll('#nBuzz button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.buzz));
+    document.querySelectorAll('#nHear button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.hear ? '1' : '0')));
+    $('#nHear').style.display = S.game === 'poly' || S.game === 'double' ? '' : 'none';
     document.querySelectorAll('#nBars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.bars)));
     $('#nBpm').textContent = S.bpm + ' bpm';
     $('#nTempoRow').style.display = S.game === 'guess' ? 'none' : '';
@@ -272,6 +322,7 @@
   }
   document.querySelectorAll('#nGame button').forEach(b => b.onclick = () => { S.game = b.dataset.v; save(); if (R) stop(); paint(); say(...GAME_TXT[S.game], ''); });
   document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
+  document.querySelectorAll('#nHear button').forEach(b => b.onclick = () => { S.hear = b.dataset.v === '1'; save(); paint(); });
   document.querySelectorAll('#nBuzz button').forEach(b => b.onclick = () => { S.buzz = b.dataset.v; save(); paint(); if (S.buzz !== 'off' && navigator.vibrate) navigator.vibrate(30); });
   document.querySelectorAll('#nBars button').forEach(b => b.onclick = () => { S.bars = +b.dataset.v; save(); if (R) { stop(); } paint(); });
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
