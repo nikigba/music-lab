@@ -3,7 +3,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, hear: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -22,6 +22,10 @@
   #night #nPads button{flex:1;border:2px solid #2b2113;border-radius:22px;background:#070503;color:#5e4a26;font:700 18px Fraunces,Georgia,serif;touch-action:none}
   #night #nPads button.hit{background:#1a1409}
   #night #nPads button.lit{background:#3a2c14;border-color:#b58f4a;color:#e0b56a}
+  #night .nrng{display:flex;align-items:center;gap:10px;width:100%;font-size:13px;color:#8a6d3b}
+  #night .nrng span:first-child{width:74px}
+  #night .nrng span:last-child{width:70px;text-align:right;font:700 15px Fraunces,Georgia,serif;color:#a98445}
+  #night .nrng input{flex:1;accent-color:#b58f4a;min-width:0}
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
   #night #nGlow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(233,185,110,.55),rgba(233,185,110,.12) 45%,transparent 70%)}
   #night #nGlow.go{animation:nglow 1.4s ease-out}
@@ -33,10 +37,11 @@
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
       <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
-      <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div>
-      <div class="nseg" id="nHear"><button data-v="1">Hear my taps</button><button data-v="0">Mute my taps</button></div></div>
+      <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
       <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
+    <div id="nRange"><label class="nrng"><span>Slowest</span><input type="range" id="nRMin" min="40" max="200" step="2"><span id="nRMinV"></span></label>
+      <label class="nrng"><span>Fastest</span><input type="range" id="nRMax" min="40" max="200" step="2"><span id="nRMaxV"></span></label></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
     <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
     <div class="nrow"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button></div>
@@ -114,7 +119,8 @@
   /* ---------- tempo guess ---------- */
   let lastGuess = 0;
   function gameGuess() {
-    let T; do T = 60 + 2 * Math.floor(Math.random() * 41); while (Math.abs(T - lastGuess) < 12); lastGuess = T;
+    const lo = Math.min(S.gmin, S.gmax - 10), hi = Math.max(S.gmax, lo + 10), apart = Math.min(12, Math.floor((hi - lo) / 3));   // the next tempo is at least a bit different from the last
+    let T, tries = 0; do T = lo + 2 * Math.floor(Math.random() * ((hi - lo) / 2 + 1)); while (Math.abs(T - lastGuess) < apart && ++tries < 50); lastGuess = T;
     const spb = 60 / T;
     return {
       spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], tapFrom: null, done: false,
@@ -177,7 +183,6 @@
         if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
         if (phase === 0) L3.forEach(x => wood(x));
         if (w === 0) {
-          at(t, () => { this.ph = phase; });
           at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], null));   // keep the last round's result on screen
           if (phase === 1) this.res = { t0: t, L: [], R: [] };
         }
@@ -284,9 +289,8 @@
     if (!R) return;
     const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
     const t = heard - lag();
-    if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo || (S.hear && (R.ph === 2 || (R.ph === 1 && lg === 'R')))) (lg === 'R' ? padR : padL)(ctx.currentTime); }   // you hear your own taps when no click is covering them
-    else if (S.game === 'vanish') R.taps.push(t);
-    else if (S.game === 'double') { R.taps.push(t); if (S.hear && R.cur && R.cur.seg >= 2) padL(ctx.currentTime); }   // once the ticks thin out you hear your own taps
+    if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo) (lg === 'R' ? padR : padL)(ctx.currentTime); }
+    else if (S.game === 'vanish' || S.game === 'double') R.taps.push(t);
     else if (R.onTap) R.onTap(t);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
   }
@@ -307,11 +311,11 @@
     document.querySelectorAll('#nGame button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.game));
     document.querySelectorAll('#nSound button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.sound ? '1' : '0')));
     document.querySelectorAll('#nBuzz button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.buzz));
-    document.querySelectorAll('#nHear button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.hear ? '1' : '0')));
-    $('#nHear').style.display = S.game === 'poly' || S.game === 'double' ? '' : 'none';
     document.querySelectorAll('#nBars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.bars)));
     $('#nBpm').textContent = S.bpm + ' bpm';
     $('#nTempoRow').style.display = S.game === 'guess' ? 'none' : '';
+    $('#nRange').style.display = S.game === 'guess' ? '' : 'none';
+    $('#nRMin').value = S.gmin; $('#nRMax').value = S.gmax; $('#nRMinV').textContent = S.gmin + ' bpm'; $('#nRMaxV').textContent = S.gmax + ' bpm';
     $('#nBars').style.display = S.game === 'vanish' ? '' : 'none';
     $('#nPadR').style.display = S.game === 'poly' ? '' : 'none';
     $('#nShow').style.display = S.game === 'poly' ? '' : 'none';
@@ -322,9 +326,10 @@
   }
   document.querySelectorAll('#nGame button').forEach(b => b.onclick = () => { S.game = b.dataset.v; save(); if (R) stop(); paint(); say(...GAME_TXT[S.game], ''); });
   document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
-  document.querySelectorAll('#nHear button').forEach(b => b.onclick = () => { S.hear = b.dataset.v === '1'; save(); paint(); });
   document.querySelectorAll('#nBuzz button').forEach(b => b.onclick = () => { S.buzz = b.dataset.v; save(); paint(); if (S.buzz !== 'off' && navigator.vibrate) navigator.vibrate(30); });
   document.querySelectorAll('#nBars button').forEach(b => b.onclick = () => { S.bars = +b.dataset.v; save(); if (R) { stop(); } paint(); });
+  $('#nRMin').oninput = e => { S.gmin = Math.min(+e.target.value, S.gmax - 10); save(); paint(); };
+  $('#nRMax').oninput = e => { S.gmax = Math.max(+e.target.value, S.gmin + 10); save(); paint(); };
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());
