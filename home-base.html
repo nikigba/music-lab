@@ -2257,6 +2257,129 @@ favUI();
   q("tvGrid").onclick=e=>{ const b=e.target.closest(".tvBar"); if(!b) return; clearT(); playBar(+b.dataset.i); };
 })();
 </script>
+<script>
+// Notes game: drag the letters into the boxes to learn the notes of a scale. A panel at the bottom, so the exercise keeps playing above it.
+(function(){
+  const q=id=>document.getElementById(id);
+  const KEYN='lab:notesgame';
+  const G=Object.assign({scale:"maj",key:0,sound:true},(()=>{ try{ return JSON.parse(localStorage.getItem(KEYN)||"{}"); }catch(e){ return {}; } })());
+  const save=()=>{ try{ localStorage.setItem(KEYN,JSON.stringify(G)); }catch(e){} };
+  const SC={maj:["Major",[0,2,4,5,7,9,11]],min:["Minor",[0,2,3,5,7,8,10]],dor:["Dorian",[0,2,3,5,7,9,10]],mix:["Mixolydian",[0,2,4,5,7,9,10]]};
+  const FIFTHS=[0,7,2,9,4,11,6,1,8,3,10,5];   // C G D A E B F♯ D♭ A♭ E♭ B♭ F
+  const LET=["C","D","E","F","G","A","B"], NAT=[0,2,4,5,7,9,11];
+  const NAMES={0:["C"],1:["D♭","C♯"],2:["D"],3:["E♭","D♯"],4:["E"],5:["F"],6:["F♯","G♭"],7:["G"],8:["A♭","G♯"],9:["A"],10:["B♭","A♯"],11:["B"]};
+  const nm=(L,a)=>LET[L]+(a>0?"♯".repeat(a):"♭".repeat(-a));
+  function spell(pc,iv){   // the letters of the scale, with the fewest sharps and flats
+    let best=null;
+    for(const name of NAMES[pc]){
+      const li=LET.indexOf(name[0]);
+      const out=iv.map((s,d)=>{ const L=(li+d)%7, diff=(((pc+s)%12-NAT[L])+12)%12, acc=diff>5?diff-12:diff; return {L,acc}; });
+      const cost=out.reduce((a,x)=>a+Math.abs(x.acc),0)+(out.some(x=>Math.abs(x.acc)>1)?100:0);
+      if(!best||cost<best.cost) best={cost,out};
+    }
+    return best.out.map(x=>nm(x.L,x.acc));
+  }
+  document.head.insertAdjacentHTML("beforeend",`<style>
+  #ngOpen{display:block;margin:2px auto 8px;background:#181512;color:var(--home);border:1px solid var(--line);border-radius:999px;min-height:36px;padding:0 16px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+  #ng{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#14110f;border-top:1px solid var(--home);box-shadow:0 -10px 30px rgba(0,0,0,.55);padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-height:62vh;overflow:auto;font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+  #ng[hidden]{display:none}
+  body.ngopen .wrap{padding-bottom:380px}
+  #ng .r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  #ng .b{border:1px solid var(--line);background:#181512;color:var(--ink);border-radius:10px;min-height:38px;min-width:38px;padding:0 10px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+  #ng .b[aria-pressed=true]{background:#2a2216;color:var(--home);border-color:var(--home)}
+  #ng .t{font:600 15px Fraunces,Georgia,serif;flex:1}
+  #ng .k{font:700 22px Fraunces,Georgia,serif;min-width:62px;text-align:center;color:var(--home)}
+  #ngBoxes{display:flex;gap:5px;margin:2px 0 10px}
+  .ngb{flex:1;min-width:0;height:62px;border:1.5px dashed #4a3f35;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 24px Fraunces,Georgia,serif;color:var(--ink);position:relative;touch-action:none}
+  .ngb i{position:absolute;top:3px;left:0;right:0;text-align:center;font:600 10px Inter,system-ui,sans-serif;color:var(--dim);font-style:normal}
+  .ngb.on{border-style:solid;border-color:var(--ret);background:#16241b}
+  .ngb.root{border-style:solid;border-color:var(--home);background:#2a2216;color:var(--home)}
+  .ngb.tgt{border-color:var(--home);background:#1d1916}
+  #ngTray{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:64px;margin-bottom:8px}
+  .ngt{width:54px;height:54px;border-radius:14px;border:1.5px solid #5a4d40;background:#221d19;display:flex;align-items:center;justify-content:center;font:700 26px Fraunces,Georgia,serif;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .ngt.sel{border-color:var(--home);background:#2a2216;color:var(--home)}
+  .ngt.dragging{opacity:.3}
+  .ngt.shake{animation:ngshake .35s}
+  @keyframes ngshake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #ngGhost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(1.15);box-shadow:0 8px 20px rgba(0,0,0,.6)}
+  #ngGlow{position:fixed;inset:0;z-index:41;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 72%,rgba(233,185,110,.5),rgba(233,185,110,.12) 45%,transparent 72%)}
+  #ngGlow.go{animation:ngglow 1.9s ease-out}
+  @keyframes ngglow{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+  .ngb.win{animation:ngwin 1.5s ease-out both}
+  @keyframes ngwin{0%{box-shadow:0 0 0 rgba(233,185,110,0)}30%{box-shadow:0 0 24px 7px rgba(233,185,110,.9);border-color:var(--home);background:#3a2c14;transform:scale(1.07)}100%{box-shadow:0 0 0 rgba(233,185,110,0)}}
+  #ngMsg{text-align:center;font-size:14px;color:var(--mute);min-height:22px}
+  #ngMsg b{color:var(--home)}
+  </style>`);
+  q("tabs").insertAdjacentHTML("afterend",'<button id="ngOpen" type="button">🎯 Notes game</button>');
+  document.body.insertAdjacentHTML("beforeend",`<div id="ng" hidden>
+    <div class="r"><span class="t">Notes game</span><button class="b" id="ngPlay" aria-label="Play the exercise">▶</button><button class="b" id="ngStop" aria-label="Stop the exercise">■</button><button class="b" id="ngX" aria-label="Close">✕</button></div>
+    <div class="r" id="ngScales"></div>
+    <div class="r"><button class="b" id="ngPrev" aria-label="Previous key">◀</button><span class="k" id="ngKey"></span><button class="b" id="ngNext" aria-label="Next key">▶</button>
+      <button class="b" id="ngSnd" aria-pressed="true">🔊 Sound on press</button></div>
+    <div id="ngGlow"></div><div id="ngBoxes"></div><div id="ngTray"></div><div id="ngMsg"></div></div>`);
+  let spelled=[], placed=[], sel=null, drag=null, mistakes=0, done=false, autoTok=0;
+  const rootM=()=>(G.key<=6?60:48)+G.key;
+  const pitch=d=>rootM()+SC[G.scale][1][d];
+  function snd(d,vel){ if(!G.sound) return; try{ if(typeof initAudio==="function") initAudio(); if(typeof ctx!=="undefined"&&ctx) note(pitch(d),ctx.currentTime+.01,.9,vel||.9); }catch(e){} }
+  function deal(){
+    const iv=SC[G.scale][1]; spelled=spell(G.key,iv); placed=[true,false,false,false,false,false,false]; sel=null; mistakes=0; done=false; autoTok++;
+    q("ngKey").textContent=spelled[0]+" "+SC[G.scale][0].toLowerCase().replace("minor","min").replace("major","maj").replace("dorian","dor").replace("mixolydian","mix");
+    q("ngBoxes").innerHTML=spelled.map((n,d)=>`<div class="ngb${d?"":" root on"}" data-d="${d}"><i>${d+1}</i>${d?"":n}</div>`).join("");
+    let ids=[1,2,3,4,5,6]; do ids.sort(()=>Math.random()-.5); while(ids.every((v,i)=>v===i+1));
+    q("ngTray").innerHTML=ids.map(d=>`<div class="ngt" data-d="${d}">${spelled[d]}</div>`).join("");
+    q("ngMsg").innerHTML="Drag each note into its box (or tap a note, then a box).";
+    snd(0,.8);
+  }
+  function paint(){
+    q("ngScales").innerHTML=Object.entries(SC).map(([k,v])=>`<button class="b" data-s="${k}" aria-pressed="${k===G.scale}">${v[0]}</button>`).join("");
+    q("ngSnd").setAttribute("aria-pressed",G.sound); q("ngSnd").textContent=G.sound?"🔊 Sound on press":"🔇 No sound";
+  }
+  function fill(box,t){
+    const d=+box.dataset.d; box.classList.add("on"); box.classList.remove("tgt"); box.insertAdjacentHTML("beforeend",spelled[d]); placed[d]=true; t.remove(); sel=null;
+    if(placed.every(Boolean)){
+      done=true; const iv=SC[G.scale][1];
+      q("ngMsg").innerHTML=`✨ <b>${spelled.join(" ")}</b>${mistakes?"":" · no mistakes"} · next key in a moment`;
+      document.querySelectorAll(".ngb").forEach((b,i)=>{ b.style.animationDelay=(i*90)+"ms"; b.classList.add("win"); });   // the boxes light up one after the other, then the whole screen glows
+      const gl=q("ngGlow"); gl.classList.remove("go"); void gl.offsetWidth; gl.classList.add("go");
+      const tok=++autoTok; setTimeout(()=>{ if(tok===autoTok&&done&&!q("ng").hidden) step(1); },G.sound?3200:2400);   // the next key follows by itself; ◀ ▶ or a new scale cancels the wait
+      if(G.sound&&typeof ctx!=="undefined"&&ctx&&typeof note==="function") iv.concat([12]).forEach((s,i)=>note(rootM()+s,ctx.currentTime+.15+i*.26,.5,.8));
+    } else snd(d,.8);
+  }
+  function drop(t,box){
+    if(!t||!box||box.classList.contains("on")) return;
+    if(t.dataset.d===box.dataset.d) fill(box,t);
+    else { mistakes++; t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake"); }
+  }
+  const boxAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest(".ngb"); };
+  q("ngTray").addEventListener("pointerdown",e=>{
+    const t=e.target.closest(".ngt"); if(!t) return; e.preventDefault();
+    snd(+t.dataset.d); document.querySelectorAll(".ngt.sel").forEach(x=>x.classList.remove("sel")); t.classList.add("sel"); sel=t;
+    document.querySelectorAll(".ngb:not(.on)").forEach(b=>b.classList.add("tgt"));
+    drag={t,x:e.clientX,y:e.clientY,moved:false,id:e.pointerId}; try{ t.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  q("ngTray").addEventListener("pointermove",e=>{
+    if(!drag) return;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){ drag.moved=true; const g=drag.t.cloneNode(true); g.id="ngGhost"; g.className="ngt sel"; document.body.appendChild(g); drag.t.classList.add("dragging"); }
+    const g=q("ngGhost"); if(g){ g.style.left=e.clientX+"px"; g.style.top=e.clientY+"px"; }
+  });
+  const end=e=>{
+    if(!drag) return; const d=drag; drag=null; const g=q("ngGhost"); if(g) g.remove(); d.t.classList.remove("dragging");
+    if(d.moved){ const b=boxAt(e.clientX,e.clientY); if(b) drop(d.t,b); }
+    if(!d.t.isConnected||done) document.querySelectorAll(".ngb.tgt").forEach(b=>b.classList.remove("tgt"));
+  };
+  q("ngTray").addEventListener("pointerup",end); q("ngTray").addEventListener("pointercancel",end);
+  q("ngBoxes").addEventListener("pointerdown",e=>{ const b=e.target.closest(".ngb"); if(!b) return; e.preventDefault(); if(b.classList.contains("on")){ snd(+b.dataset.d); return; } if(sel&&sel.isConnected) drop(sel,b); });
+  q("ngScales").onclick=e=>{ const b=e.target.closest("[data-s]"); if(!b) return; G.scale=b.dataset.s; save(); paint(); deal(); };
+  let bag=[], hist=[];   // keys come in a random order, all 12 before any repeats
+  const nextKey=()=>{ if(!bag.length){ do bag=FIFTHS.slice().sort(()=>Math.random()-.5); while(bag[bag.length-1]===G.key); } return bag.pop(); };
+  const step=d=>{ if(d>0){ hist.push(G.key); G.key=nextKey(); } else if(hist.length) G.key=hist.pop(); else return; save(); deal(); };
+  q("ngNext").onclick=()=>step(1); q("ngPrev").onclick=()=>step(-1);
+  q("ngSnd").onclick=()=>{ G.sound=!G.sound; save(); paint(); };
+  q("ngPlay").onclick=()=>q("play").click(); q("ngStop").onclick=()=>q("stopB").click();
+  q("ngOpen").onclick=()=>{ try{ if(typeof initAudio==="function") initAudio(); }catch(e){} q("ng").hidden=false; document.body.classList.add("ngopen"); bag=[]; hist=[]; G.key=nextKey(); paint(); deal(); };
+  q("ngX").onclick=()=>{ q("ng").hidden=true; document.body.classList.remove("ngopen"); };
+})();
+</script>
 </body>
 </html>
 
