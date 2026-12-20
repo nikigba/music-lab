@@ -3,7 +3,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, pmin: 50, pmax: 90 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -26,6 +26,11 @@
   #night .nrng span:first-child{width:74px}
   #night .nrng span:last-child{width:70px;text-align:right;font:700 15px Fraunces,Georgia,serif;color:#a98445}
   #night .nrng input{flex:1;accent-color:#b58f4a;min-width:0}
+  #night #nViewer{position:absolute;inset:0;z-index:6;background:#000;padding:12px calc(12px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) 12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+  #night #nViewer[hidden]{display:none!important}
+  #night .nvtxt{font-size:14px;line-height:1.6;color:#a98445}
+  #night .nvtxt b{color:#c9a15a;font-weight:600}
+  #night .nvh{font:700 17px Fraunces,Georgia,serif;color:#b58f4a}
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
   #night #nGlow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(233,185,110,.55),rgba(233,185,110,.12) 45%,transparent 70%)}
   #night #nGlow.go{animation:nglow 1.4s ease-out}
@@ -40,11 +45,14 @@
       <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
       <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
+    <div class="nrow" id="nPTempoRow"><div class="nseg" id="nPTempo"><button data-v="fixed">Fixed tempo</button><button data-v="rand">Random tempo each round</button></div>
+      <div class="nseg" id="nSwap"><button data-v="1">Switch sides</button><button data-v="0">Keep sides</button></div></div>
     <div id="nRange"><label class="nrng"><span>Slowest</span><input type="range" id="nRMin" min="40" max="200" step="2"><span id="nRMinV"></span></label>
       <label class="nrng"><span>Fastest</span><input type="range" id="nRMax" min="40" max="200" step="2"><span id="nRMaxV"></span></label></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
     <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
-    <div class="nrow"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button></div>
+    <div class="nrow"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button><button class="nb" id="nVizBtn" style="min-height:52px" hidden>Visualise</button></div>
+    <div id="nViewer" hidden><div class="nrow" style="padding-left:56px"><button class="nb" id="nVBack">← Back</button><span class="nvh" id="nVHead">Last round</span></div><div id="nVChart"></div><div class="nvtxt" id="nVTxt"></div></div>
   </div>`);
 
   /* ---------- sound, vibration, timing ---------- */
@@ -152,8 +160,9 @@
   }
 
   /* ---------- 3 against 2 ---------- */
+  const rndBpm = prev => { const lo = Math.min(S.pmin, S.pmax - 10), hi = Math.max(S.pmax, lo + 10), apart = Math.min(8, Math.floor((hi - lo) / 3)); let b, n = 0; do b = lo + 2 * Math.floor(Math.random() * ((hi - lo) / 2 + 1)); while (prev && Math.abs(b - prev) < apart && ++n < 50); return b; };
   function gamePoly(demo) {
-    const spb = 60 / (demo ? Math.min(S.bpm, 60) : S.bpm), T = 2 * spb;   // one cycle: 2 steady beats against 3 evenly spaced notes
+    let spb = 60 / (demo ? Math.min(S.bpm, 60) : S.ptempo === 'rand' ? rndBpm(0) : S.bpm), T = 2 * spb;   // random mode: a new tempo for every round   // one cycle: 2 steady beats against 3 evenly spaced notes
     return {
       spb, T, i: 0, nextT: ctx.currentTime + .2, taps: [], res: null, demo: !!demo, swap: false, swapShown: false, tot: { h: 0, n: 0, r: 0 },
       step(t) {
@@ -175,23 +184,28 @@
           return T;
         }
         const k = c - 2, phase = Math.floor(k / 4) % 3, w = k % 4;
+        if (k % 12 === 0 && k > 0 && S.ptempo === 'rand') { spb = 60 / rndBpm(Math.round(60 / spb)); T = 2 * spb; this.spb = spb; this.T = T; }
         if (k % 12 === 0) {   // new round: the 2 and the 3 may swap hands
-          this.run = this.run || { same: 0 }; let sw = Math.random() < .5; if (k === 0 && !this.first) { this.first = true; sw = false; } else if (sw === this.swap && this.run.same >= 1) sw = !sw; this.run.same = sw === this.swap ? this.run.same + 1 : 0; this.swap = sw;
+          this.run = this.run || { same: 0 }; let sw = S.swapOn !== false && Math.random() < .5; if (k === 0 && !this.first) { this.first = true; sw = false; } else if (S.swapOn !== false && sw === this.swap && this.run.same >= 1) sw = !sw; this.run.same = sw === this.swap ? this.run.same + 1 : 0; this.swap = sw;
           at(t, () => { if (R === this) { this.swapShown = sw; polyLabels(sw); } });
         }
         const L2 = [t, t + spb], L3 = [t, t + T / 3, t + 2 * T / 3];
         if (phase < 2) { L2.forEach((x, n) => click(x, n === 0)); if (S.buzz !== 'off') buzz(t, 30); if (S.buzz === 'all') buzz(t + spb, 15); }
         if (phase === 0) L3.forEach(x => wood(x));
         if (w === 0) {
-          at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3', 'Keep the 3 on your right, no help', 'Both from memory'][phase], null));   // keep the last round's result on screen
-          if (phase === 1) this.res = { t0: t, L: [], R: [] };
+          const tl = S.ptempo === 'rand' ? ' · ' + Math.round(60 / spb) + ' bpm' : '';
+          at(t, () => say(['Both playing', 'Only the 2 plays', 'Silent'][phase], ['Copy it: left tap = 2, right tap = 3' + tl, 'Keep the 3 on your right, no help', 'Both from memory'][phase], null));   // keep the last round's result on screen
+          if (phase === 1) this.res = { t0: t, spb, T, L: [], R: [] };
         }
         if (phase > 0) { this.res.L.push(...L2); this.res.R.push(...L3); }
         if (phase === 2 && w === 3) { const r = this.res; at(t + T + .15, () => this.judge(r)); }
         return T;
       },
       judge(r) {
-        const win = { L: this.spb * .3, R: this.T / 3 * .3 };
+        const win = { L: r.spb * .3, R: r.T / 3 * .3 };
+        const snap = this.taps.map(x => ({ t: x.t, side: x.side }));   // kept for the Visualise view
+        const mt = (side, targets) => { const taps = snap.filter(x => x.side === side), used = new Set(); return targets.map(g => { let bi = -1, best = 0; taps.forEach((x, n) => { if (used.has(n)) return; const e = x.t - g; if (Math.abs(e) < win[side] && (bi < 0 || Math.abs(e) < Math.abs(best))) { bi = n; best = e; } }); if (bi < 0) return { t: g, e: null }; used.add(bi); return { t: g, e: best }; }); };
+        LASTR = { t0: r.t0, T: r.T, bpm: Math.round(60 / r.spb), L: mt('L', r.L), R: mt('R', r.R) }; $('#nVizBtn').hidden = false;
         const score = side => { const taps = this.taps.filter(x => x.side === side).map(x => x.t); let hit = 0;
           r[side].forEach(g => { let bi = -1; taps.forEach((x, n) => { if (Math.abs(x - g) < win[side] && (bi < 0 || Math.abs(x - g) < Math.abs(taps[bi] - g))) bi = n; }); if (bi >= 0) { hit++; taps[bi] = -9; } }); return hit; };
         const l = score('L'), rr = score('R');
@@ -246,6 +260,53 @@
       }
     };
   }
+
+  /* ---------- visualise the last 3 against 2 round ---------- */
+  let LASTR = null;
+  const sg = e => (e > 0 ? '+' : '−') + Math.abs(e) + ' ms';
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const feel = m => Math.abs(m) < 20 ? 'on the beat' : m < 0 ? 'a bit fast' : 'a bit slow';
+  function drawRound(d) {
+    $('#nVHead').textContent = 'Last round' + (S.ptempo === 'rand' && d.bpm ? ' · ' + d.bpm + ' bpm' : '');
+    const half = { L: d.L.length / 2, R: d.R.length / 2 };
+    const all = [...d.L, ...d.R].filter(p => p.e != null).map(p => Math.abs(p.e) * 1000);
+    const Y = Math.max(60, Math.ceil(Math.max(0, ...all) / 20) * 20);
+    const W = Math.max(280, Math.min(560, $('#nViewer').clientWidth - 24)), H = 236, pl = 40, pr = 8, pt = 22, pb = 34, iw = W - pl - pr, ih = H - pt - pb;
+    const t1 = d.t0 + 8 * d.T, X = t => pl + (t - d.t0) / (t1 - d.t0) * iw, Yy = e => pt + ih / 2 - e / Y * (ih / 2);
+    const hue = e => Math.abs(e) < 30 ? '#7fc29a' : e < 0 ? '#6f9fd8' : '#e0715a';   // green on the beat, blue early (fast), orange late (slow)
+    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+    g += `<rect x="${pl}" y="${Yy(30)}" width="${iw}" height="${Yy(-30) - Yy(30)}" fill="#1a1409"/>`;
+    [Y, 0, -Y].forEach(v => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Yy(v)}" y2="${Yy(v)}" stroke="${v ? '#2b2113' : '#4a3920'}"/><text x="${pl - 5}" y="${Yy(v) + 4}" text-anchor="end" font-size="10" fill="#6f5830">${v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</text>`; });
+    const xm = X(d.t0 + 4 * d.T);
+    g += `<line x1="${xm}" x2="${xm}" y1="${pt - 6}" y2="${H - pb}" stroke="#4a3920" stroke-dasharray="3 4"/>`;
+    g += `<text x="${(pl + xm) / 2}" y="12" text-anchor="middle" font-size="11" fill="#8a6d3b">only the 2 plays</text><text x="${(xm + W - pr) / 2}" y="12" text-anchor="middle" font-size="11" fill="#8a6d3b">silent</text>`;
+    g += `<text x="6" y="${pt + 10}" font-size="10" fill="#6f5830">slow</text><text x="6" y="${H - pb - 4}" font-size="10" fill="#6f5830">fast</text>`;
+    ['L', 'R'].forEach(s => {
+      const pts = d[s].filter(p => p.e != null);
+      g += `<polyline points="${pts.map(p => X(p.t) + ',' + Yy(p.e * 1000)).join(' ')}" fill="none" stroke="#6f5830" stroke-opacity=".4"/>`;
+      pts.forEach(p => { const x = X(p.t), y = Yy(p.e * 1000), c = hue(p.e * 1000); g += s === 'L' ? `<circle cx="${x}" cy="${y}" r="4.5" fill="${c}"/>` : `<path d="M${x} ${y - 5.5}L${x + 5.5} ${y}L${x} ${y + 5.5}L${x - 5.5} ${y}Z" fill="${c}"/>`; });   // the 2 is a circle, the 3 a diamond
+      d[s].forEach(p => { if (p.e == null) g += `<text x="${X(p.t)}" y="${H - pb + (s === 'L' ? 14 : 26)}" text-anchor="middle" font-size="13" fill="#8a6d3b">×</text>`; });
+    });
+    g += `</svg>`;
+    $('#nVChart').innerHTML = g;
+    const lines = [];
+    [['L', 'The 2'], ['R', 'The 3']].forEach(([s, nmx]) => {
+      [['with the 2 playing', 0, half[s]], ['silent', half[s], d[s].length]].forEach(([lab, a, b]) => {
+        const seg = d[s].slice(a, b), ok = seg.filter(p => p.e != null).map(p => p.e * 1000);
+        if (!ok.length) { lines.push(`<b>${nmx}</b>, ${lab}: no notes caught.`); return; }
+        let tr = '';
+        if (ok.length >= 6) { const h = Math.floor(ok.length / 2), dd = mean(ok.slice(h)) - mean(ok.slice(0, h)); tr = Math.abs(dd) < 25 ? ', steady' : dd > 0 ? ', slowing down' : ', speeding up'; }
+        lines.push(`<b>${nmx}</b>, ${lab}: ${ok.length} of ${seg.length} · ${sg(Math.round(mean(ok)))} (${feel(mean(ok))}${tr})`);
+      });
+    });
+    [['L', 'The 2', 2], ['R', 'The 3', 3]].forEach(([s, nmx, k]) => {
+      const parts = [];
+      for (let i = 0; i < k; i++) { const v = d[s].filter((p, n) => n % k === i && p.e != null).map(p => p.e * 1000); if (v.length) parts.push(`${['1st', '2nd', '3rd'][i]} ${sg(Math.round(mean(v)))}`); }
+      if (parts.length) lines.push(`<b>${nmx}, note by note:</b> ${parts.join(' · ')}`);
+    });
+    $('#nVTxt').innerHTML = '● the 2 · ◆ the 3 · × missed<br><span style="color:#7fc29a">green</span> on the beat (within 30 ms) · <span style="color:#6f9fd8">blue</span> early, fast · <span style="color:#e0715a">orange</span> late, slow<br><br>' + lines.join('<br>') + '<br><br>Above the line = late (slow). Below = early (fast).';
+  }
+  function openViz() { if (!LASTR) return; $('#nViewer').hidden = false; drawRound(LASTR); }
 
   function polyLabels(sw) {
     const L = $('#nPadL'), Rr = $('#nPadR');
@@ -313,12 +374,17 @@
     document.querySelectorAll('#nBuzz button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.buzz));
     document.querySelectorAll('#nBars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.bars)));
     $('#nBpm').textContent = S.bpm + ' bpm';
-    $('#nTempoRow').style.display = S.game === 'guess' ? 'none' : '';
-    $('#nRange').style.display = S.game === 'guess' ? '' : 'none';
-    $('#nRMin').value = S.gmin; $('#nRMax').value = S.gmax; $('#nRMinV').textContent = S.gmin + ' bpm'; $('#nRMaxV').textContent = S.gmax + ' bpm';
+    const prand = S.game === 'poly' && S.ptempo === 'rand', [ra, rb] = S.game === 'poly' ? ['pmin', 'pmax'] : ['gmin', 'gmax'];
+    document.querySelectorAll('#nPTempo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.ptempo));
+    document.querySelectorAll('#nSwap button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.swapOn !== false ? '1' : '0')));
+    $('#nPTempoRow').style.display = S.game === 'poly' ? '' : 'none';
+    $('#nTempoRow').style.display = S.game === 'guess' || prand ? 'none' : '';
+    $('#nRange').style.display = S.game === 'guess' || prand ? '' : 'none';
+    $('#nRMin').value = S[ra]; $('#nRMax').value = S[rb]; $('#nRMinV').textContent = S[ra] + ' bpm'; $('#nRMaxV').textContent = S[rb] + ' bpm';
     $('#nBars').style.display = S.game === 'vanish' ? '' : 'none';
     $('#nPadR').style.display = S.game === 'poly' ? '' : 'none';
     $('#nShow').style.display = S.game === 'poly' ? '' : 'none';
+    $('#nVizBtn').style.display = S.game === 'poly' ? '' : 'none';
     $('#nPadL').textContent = S.game === 'poly' ? 'Left · 2' : 'Tap';
     $('#nPadR').textContent = 'Right · 3';
     ['#nPadL', '#nPadR'].forEach(q => { $(q).style.borderColor = ''; $(q).style.fontSize = ''; });
@@ -328,18 +394,23 @@
   document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
   document.querySelectorAll('#nBuzz button').forEach(b => b.onclick = () => { S.buzz = b.dataset.v; save(); paint(); if (S.buzz !== 'off' && navigator.vibrate) navigator.vibrate(30); });
   document.querySelectorAll('#nBars button').forEach(b => b.onclick = () => { S.bars = +b.dataset.v; save(); if (R) { stop(); } paint(); });
-  $('#nRMin').oninput = e => { S.gmin = Math.min(+e.target.value, S.gmax - 10); save(); paint(); };
-  $('#nRMax').oninput = e => { S.gmax = Math.max(+e.target.value, S.gmin + 10); save(); paint(); };
+  const rk = () => S.game === 'poly' ? ['pmin', 'pmax'] : ['gmin', 'gmax'];
+  $('#nRMin').oninput = e => { const [a, b] = rk(); S[a] = Math.min(+e.target.value, S[b] - 10); save(); paint(); };
+  $('#nRMax').oninput = e => { const [a, b] = rk(); S[b] = Math.max(+e.target.value, S[a] + 10); save(); paint(); };
+  document.querySelectorAll('#nSwap button').forEach(b => b.onclick = () => { S.swapOn = b.dataset.v === '1'; save(); paint(); });   // takes effect from the next round
+  document.querySelectorAll('#nPTempo button').forEach(b => b.onclick = () => { S.ptempo = b.dataset.v; save(); if (R) stop(); paint(); });
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());
+  $('#nVizBtn').onclick = () => { if (R) stop(); openViz(); };
+  $('#nVBack').onclick = () => { $('#nViewer').hidden = true; };
   $('#nShow').onclick = () => { if (R) stop(); begin('demo'); };
   function open() {
     if ($('#play') && $('#play').classList.contains('on')) $('#play').click();
     if (window.Groove && window.Groove.on && $('#grooveBtn')) $('#grooveBtn').click();
     $('#night').hidden = false; $('#nightBtn').setAttribute('aria-pressed', 'true'); paint(); say(...GAME_TXT[S.game], '');
   }
-  function close() { stop(); $('#night').hidden = true; $('#nightBtn').setAttribute('aria-pressed', 'false'); }
+  function close() { $('#nViewer').hidden = true; stop(); $('#night').hidden = true; $('#nightBtn').setAttribute('aria-pressed', 'false'); }
   $('#nightBtn').onclick = open; $('#nX').onclick = close;
-  window.NightMode = { open, close };
+  window.NightMode = { open, close, showRound: d => { LASTR = d; $('#nVizBtn').hidden = false; openViz(); } };
 })();
