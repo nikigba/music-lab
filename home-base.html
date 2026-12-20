@@ -2202,7 +2202,7 @@ favUI();
     const order=S.sel.slice().sort(()=>Math.random()-.5);
     if(order.length>1&&order[0]===last) order.push(order.shift());
     last=order[order.length-1];
-    queue.push({kind:"global",line:[0,4,7].map(s=>({s})),desc:"Home",chord:true,cycle,triName:"1",where:`Round ${cycle} · home`});
+    if(!(S.rounds>1&&keyRounds>keyR0)) queue.push({kind:"global",line:[0,4,7].map(s=>({s})),desc:"Home",chord:true,cycle,triName:"1",where:`Round ${cycle} · home`});   // same key as last round: no home chord + arpeggio again
     order.forEach(id=>{
       const [,name,str]=P.find(p=>p[0]===id), ch=str.split(" ").map(parse);
       // guide tones: which chords get them this round, and the line itself (each note placed close to the one before)
