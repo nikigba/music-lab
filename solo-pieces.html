@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solo Pieces</title>
+<style>
+:root{--bg:#14110f;--card:#1f1a16;--ink:#f2e9de;--dim:#a99b8c;--gold:#e9b96e;--line:#3a3028;--ok:#7bc58a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:14px 14px 90px}
+h1{font-size:20px;margin:6px 0 2px;padding-left:46px}.sub{color:var(--dim);font-size:13px;margin:0 0 12px;padding-left:46px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{min-width:40px;padding:7px 10px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;text-align:center;cursor:pointer}
+.chip.on{border-color:var(--gold);color:var(--gold)}.chip.done{background:#23301f}.chip.lock{opacity:.35}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h2{margin:0 0 4px;font-size:18px;color:var(--gold)}.bars{color:var(--dim);font-size:13px}
+.desc{margin:8px 0;font-size:14px;color:#d9cdbf}
+.chords{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ch{padding:3px 9px;border-radius:8px;background:#2b231c;font-size:15px}
+.grid{display:grid;gap:8px;margin:10px 0}
+.bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:8px;border-radius:10px;background:#19140f;border:1px solid transparent}
+.bar.sel{border-color:#5a4630}.bar .lab{width:100%;font-size:11px;color:var(--dim)}
+.nw{display:flex;flex-direction:column;align-items:center;gap:2px}.cd{font-size:11px;color:var(--dim);height:14px;line-height:14px}.cd.hid{visibility:hidden}.ch{cursor:pointer;user-select:none}.ch:active,.ch.hit{background:var(--gold);color:#14110f}
+.n{min-width:34px;height:34px;border-radius:17px;background:#2b231c;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
+.n.hid{color:transparent;background:#2b231c;position:relative}.n.hid:after{content:"?";position:absolute;color:var(--dim);font-weight:400}
+.n.now{background:var(--gold);color:#14110f}.n.hid.now:after{color:#14110f}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+button.b{padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:#2b231c;color:var(--ink);font-size:15px}
+button.b.main{background:var(--gold);color:#14110f;border-color:var(--gold);font-weight:700}
+button.b.on{border-color:var(--gold);color:var(--gold)}
+.row label{color:var(--dim);font-size:13px}input[type=range]{flex:1;min-width:120px;accent-color:var(--gold)}
+#keybig{font-size:42px;font-weight:800;color:var(--gold);text-align:center;margin:6px 0}
+#msg{text-align:center;color:var(--dim);min-height:22px;font-size:14px}
+select{background:#2b231c;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px}
+</style></head><body>
+<h1>Solo Pieces</h1>
+<p class="sub">Donna Lee, melody. One concept at a time, then through all 12 keys.</p>
+<div class="chips" id="list"></div>
+<div class="card" id="card">
+  <h2 id="ptitle"></h2><div class="bars" id="pbars"></div>
+  <div class="desc" id="pdesc"></div>
+  <div class="chords" id="pchords"></div>
+  <div class="row" id="partRow"></div>
+  <div class="grid" id="grid"></div>
+  <div class="row">
+    <button class="b main" id="play">▶ Play</button>
+    <button class="b" id="slow">🐢 Half speed</button>
+    <button class="b" id="hide">Hide numbers</button>
+  </div>
+  <div class="row"><label>Key</label><select id="key"></select><label>Tempo</label><input type="range" id="tempo" min="40" max="200" value="90"><span id="tempoV">90</span></div>
+</div>
+<div class="card">
+  <div id="keybig">C</div><div id="msg">All keys: hear home, hear the piece, your turn, hear it again, next key.</div>
+  <div class="row"><button class="b main" id="allKeys">▶ All keys</button><button class="b" id="stop">■ Stop</button><button class="b" id="done">✓ Got it, next piece</button></div>
+  <div class="row"><label style="flex:1">All keys plays the piece in a random key each round. Numbers are hidden while it runs.</label></div>
+</div>
+<script src="piano.js"></script>
+<script>
+const DATA=[{"name":"Turn on the 7, slide down, arpeggio from the 3rd","a":1,"b":2,"desc":"Starts on the major 7 and turns 7\u20131\u20137, slides chromatically 6 \u2192 b6 down to the 5, then walks the scale down (5\u20114\u20113\u20112) and climbs the VI7 arpeggio from its 3rd.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"]],"nt":[[0,1.5,0.5,71],[0,2.0,0.5,71],[0,2.5,0.25,72],[0,2.75,0.25,71],[0,3.0,0.5,69],[0,3.5,0.5,68],[1,0.0,0.5,67],[1,0.5,0.5,65],[1,1.0,0.5,64],[1,1.5,0.5,62],[1,2.0,0.5,61],[1,2.5,0.5,52],[1,3.0,0.5,55],[1,3.5,0.5,57]]},{"name":"Turn around 1, then chromatic steps down","a":3,"b":4,"desc":"b7\u20131\u2013b7 is a turn around the 1, then two chromatic descents: 6\u20115\u2011#4 and 7\u20116\u2011b6, over II7.","bars":2,"ch":[[0,0.0,2,"dominant"],[1,0.0,2,"dominant"]],"nt":[[0,0.0,0.333,58],[0,0.333,0.333,60],[0,0.667,0.333,58],[0,1.0,0.5,57],[0,1.5,0.5,55],[0,2.0,0.5,54],[0,2.5,0.5,57],[0,3.0,0.5,60],[0,3.5,0.5,64],[1,0.0,0.5,59],[1,0.5,0.5,57],[1,2.5,0.5,56],[1,3.0,0.5,56],[1,3.5,0.5,54]]},{"name":"Ninth arpeggio up on the ii, V7 climbs and drops","a":5,"b":6,"desc":"Over the ii, one chromatic neighbour (5 \u2192 b2) then 2\u20114\u20116\u20111\u20113\u20115, a ninth chord from its root. Over V7 it climbs 4\u20116\u20111\u20113 and drops back with a chromatic touch.","bars":2,"ch":[[0,0.0,2,"minor"],[1,0.0,7,"dominant"]],"nt":[[0,0.0,0.5,55],[0,0.5,0.5,49],[0,1.0,0.5,50],[0,1.5,0.5,53],[0,2.0,0.5,57],[0,2.5,0.5,60],[0,3.0,0.5,64],[0,3.5,0.5,67],[1,0.0,0.5,65],[1,0.5,0.5,57],[1,1.0,0.5,60],[1,1.5,0.5,64],[1,2.0,0.5,63],[1,2.5,0.5,56],[1,3.0,0.5,55],[1,3.5,0.5,53]]},{"name":"Major 7 arpeggio up, then arpeggio from the b3 of the ii","a":7,"b":8,"desc":"Bar 7 climbs 3\u20115\u20117\u20112 on the major chord. Bar 8 climbs from the b3 of the ii chord (b7\u20112\u20114\u20116) and resolves b6 \u2192 3.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,7,"minor"],[1,2.0,0,"dominant"]],"nt":[[0,0.0,0.5,52],[0,0.5,0.5,55],[0,1.0,0.5,59],[0,1.5,0.5,62],[0,2.0,1.0,60],[0,3.0,0.5,55],[0,3.5,0.5,57],[1,0.0,0.5,58],[1,0.5,0.5,62],[1,1.0,0.5,65],[1,1.5,0.5,69],[1,2.0,0.5,68],[1,2.5,0.5,64]]},{"name":"Scale run down from the 5, chromatic neighbour on the b7","a":9,"b":10,"desc":"A step-wise run 5\u20115\u20114\u20113\u20112 on the IV chord, then a chromatic wiggle b7\u2011b6\u20115\u20114 over the bII7.","bars":2,"ch":[[0,0.0,5,"major"],[1,0.0,10,"dominant"]],"nt":[[0,0.0,2.0,67],[0,2.0,0.5,67],[0,2.5,0.5,65],[0,3.0,0.5,64],[0,3.5,0.5,62],[1,0.0,0.5,67],[1,0.5,0.5,65],[1,2.0,0.5,70],[1,2.5,0.5,68],[1,3.0,0.5,67],[1,3.5,0.5,65]]},{"name":"Chromatic climb, run down, VI7 arpeggio from the 3rd","a":11,"b":12,"desc":"3\u20114\u2011#4\u20115 climbs by half steps, runs down 5\u20114\u20113\u20112, then climbs the VI7 arpeggio from its 3rd and turns back.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"]],"nt":[[0,0.0,0.5,64],[0,0.5,0.5,64],[0,1.0,0.5,65],[0,1.5,0.5,66],[0,2.0,0.5,67],[0,2.5,0.5,65],[0,3.0,0.5,64],[0,3.5,0.5,62],[1,0.0,0.5,61],[1,0.5,0.5,64],[1,1.0,0.5,67],[1,1.5,0.5,69],[1,2.0,0.333,70],[1,2.333,0.333,72],[1,2.667,0.333,70],[1,3.0,0.5,69],[1,3.5,0.5,67]]},{"name":"Chromatic walk-down, arpeggio up, chromatic drop","a":13,"b":14,"desc":"#4\u20113\u2011b3\u2011b2\u20112\u20111 walks down by half steps, climbs 1\u20113\u20115, then 7\u2011b7\u20116\u2011b6 drops chromatically.","bars":2,"ch":[[0,0.0,2,"dominant"],[1,0.0,2,"dominant"]],"nt":[[0,0.0,0.5,66],[0,0.5,0.5,64],[0,1.0,0.5,63],[0,1.5,0.5,61],[0,2.0,0.5,62],[0,2.5,0.5,60],[0,3.0,0.5,52],[0,3.5,0.5,55],[1,0.0,0.333,59],[1,0.333,0.333,58],[1,0.667,0.333,57],[1,1.0,1.0,56]]},{"name":"ii arpeggios and an enclosure into the V7","a":15,"b":16,"desc":"Moves through the ii (5\u20114\u20116\u20111\u20113\u20112\u20116\u20111) and then circles around the target notes over V7 (7\u20112\u20114\u20112\u2011b6\u2011b7\u2011b6\u20115\u20114).","bars":2,"ch":[[0,0.0,2,"minor"],[1,0.0,7,"dominant"]],"nt":[[0,0.0,0.5,67],[0,0.5,0.5,65],[0,1.0,0.5,57],[0,1.5,0.5,60],[0,2.0,0.5,64],[0,2.5,0.5,62],[0,3.0,0.5,57],[0,3.5,0.5,60],[1,0.0,0.5,59],[1,0.5,0.5,62],[1,1.0,0.5,65],[1,1.5,0.5,62],[1,2.0,0.333,68],[1,2.333,0.333,70],[1,2.667,0.333,68],[1,3.0,0.5,67],[1,3.5,0.5,65]]},{"name":"Bridge: neighbours around 7 and 2, then run down","a":21,"b":22,"desc":"Over the half-diminished chord the line circles the 7 and 2 (b6\u20116\u20117\u2011b2\u20112\u2011b2\u20117\u20116), then runs down 4\u20113\u20112\u20111 with a 1\u20112\u20111\u20117 turn.","bars":2,"ch":[[0,0.0,11,"half-diminished"],[1,0.0,4,"dominant"]],"nt":[[0,0.0,0.5,56],[0,0.5,0.5,57],[0,1.0,0.5,59],[0,1.5,0.5,61],[0,2.0,0.5,62],[0,2.5,0.5,61],[0,3.0,0.5,59],[0,3.5,0.5,57],[1,0.0,0.333,65],[1,0.333,0.333,67],[1,0.667,0.333,65],[1,1.0,0.5,64],[1,1.5,0.5,62],[1,2.0,0.333,60],[1,2.333,0.333,62],[1,2.667,0.333,60],[1,3.0,0.5,59],[1,3.5,0.5,56]]},{"name":"Chromatic wiggles around 3, 4 and 5","a":25,"b":26,"desc":"Half-step neighbours: 3\u2011b3\u20113, 4\u2011#4\u20114\u2011#4\u20115, then b6\u20115\u2011b6\u20115 and a run down #4\u20114\u20113\u20112 (the 24th bar pickup leads in).","bars":2,"ch":[[0,0.0,9,"minor"],[1,0.0,4,"dominant"]],"nt":[[0,0.0,0.5,64],[0,0.5,0.5,63],[0,1.0,0.5,64],[0,1.5,0.5,65],[0,2.0,0.5,66],[0,2.5,0.5,65],[0,3.0,0.5,66],[0,3.5,0.5,67],[1,0.0,0.5,68],[1,0.5,0.5,67],[1,1.0,0.5,68],[1,1.5,0.5,67],[1,2.0,0.5,66],[1,2.5,0.5,65],[1,3.0,0.5,64],[1,3.5,0.5,62],[-1,3.5,0.5,59]]},{"name":"1\u20112\u20111\u20117 turn, then diminished arpeggio","a":27,"b":28,"desc":"The turn 1\u20112\u20111\u20117 played twice, then up the diminished chord b3\u2011#4\u20116\u20111 and down.","bars":2,"ch":[[0,0.0,9,"minor"],[1,0.0,3,"diminished"]],"nt":[[0,0.0,0.5,60],[0,0.5,0.25,62],[0,0.75,0.25,60],[0,1.0,0.5,59],[0,1.5,0.5,60],[0,2.0,0.5,62],[0,2.5,0.5,60],[0,3.0,0.5,59],[0,3.5,0.5,57],[1,0.0,0.5,51],[1,0.5,0.5,54],[1,1.0,0.5,57],[1,1.5,0.5,60],[1,2.0,0.5,63],[1,2.5,0.5,71],[1,3.0,0.5,69],[1,3.5,0.5,68]]},{"name":"Two ii\u2013Vs: run down, arpeggio up","a":29,"b":30,"desc":"Run down 5\u20114\u20113\u20112 with a chromatic touch (b2) into 6\u20115, then the next ii\u2013V climbs 4\u20116\u20111\u20113 and runs down 2\u20111\u20117\u20116.","bars":2,"ch":[[0,0.0,4,"minor"],[0,2.0,9,"dominant"],[1,0.0,2,"minor"],[1,2.0,7,"dominant"]],"nt":[[0,0.0,0.5,67],[0,0.5,0.5,65],[0,1.0,0.5,64],[0,1.5,0.5,62],[0,2.0,0.5,61],[0,2.5,0.5,58],[0,3.0,0.5,57],[0,3.5,0.5,55],[1,0.0,0.5,53],[1,0.5,0.5,57],[1,1.0,0.5,60],[1,1.5,0.5,64],[1,2.0,0.5,62],[1,2.5,0.5,60],[1,3.0,0.5,59],[1,3.5,0.5,57]]},{"name":"Ending turnaround: arpeggio and chromatic line to #4","a":31,"b":32,"desc":"1\u20115\u20116\u20117 then a long descent 1\u20117\u20116\u2011b6\u20115\u20114\u20113 and back up through 4\u2011#4.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,2,"minor"],[1,2.0,7,"dominant"]],"nt":[[0,0.0,1.0,60],[0,2.5,0.5,55],[0,3.0,0.5,57],[0,3.5,0.5,59],[1,0.0,0.5,60],[1,0.5,0.5,59],[1,1.0,0.5,57],[1,1.5,0.5,56],[1,2.0,0.5,55],[1,2.5,0.5,53],[1,3.0,0.333,52],[1,3.333,0.333,53],[1,3.667,0.333,54]]},{"name":"Last bars: landing on the 5","a":33,"b":35,"desc":"The head's closing notes: 5\u20113\u20114\u20115 and the final turn 7\u20116\u2011#4\u20112\u20113.","bars":3,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"],[2,0.0,2,"dominant"]],"nt":[[0,0.0,0.5,55],[0,0.5,0.5,52],[0,1.0,0.5,53],[0,1.5,0.5,55],[0,2.0,1.0,55],[1,3.5,0.5,52],[2,0.0,0.5,59],[2,0.5,0.5,57],[2,1.0,0.5,54],[2,1.5,0.5,50],[2,2.0,1.0,52]]}];
+const NAMES=["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const DEG=["1","b2","2","b3","3","4","#4","5","b6","6","b7","7"];
+const SUF={major:"Δ",dominant:"⁷",minor:"m⁷","half-diminished":"ø",diminished:"°"};
+const IV={major:[0,4,7,11],dominant:[0,4,7,10],minor:[0,3,7,10],"half-diminished":[0,3,6,10],diminished:[0,3,6,9]};
+const $=id=>document.getElementById(id);
+const CDEG=["1","b9","9","b3","3","11","#11","5","b13","13","b7","7"];
+function chordOf(p,n){ const t=n[0]*4+n[1]; let c=p.ch[0]; p.ch.forEach(x=>{ if(x[0]*4+x[1]<=t+1e-6) c=x; }); return c; }
+const st=Object.assign({done:[],cur:0,hide:false,key:0},(()=>{try{return JSON.parse(localStorage.getItem("lab:pieces")||"{}")}catch(e){return{}}})());
+const save=()=>{try{localStorage.setItem("lab:pieces",JSON.stringify(st))}catch(e){}};
+let part=0, token=0, timers=[], half=false, ctx,master,pianoLoad=null,live=[],buffers={};
+const SK=Object.keys(PIANO).map(Number).sort((a,b)=>a-b);
+function audio(){
+  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"}); master=ctx.createGain(); master.gain.value=.9;
+    const c=ctx.createDynamicsCompressor(); c.threshold.value=-8; c.knee.value=6; c.ratio.value=12; master.connect(c); c.connect(ctx.destination); }
+  if(ctx.state==="suspended") ctx.resume();
+  if(!pianoLoad) pianoLoad=Promise.all(Object.entries(PIANO).map(([m,url])=>new Promise(res=>{
+    const bin=atob(url.slice(url.indexOf(",")+1)),u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    ctx.decodeAudioData(u.buffer,b=>{buffers[m]=b;res()},()=>res()); })));
+  return pianoLoad;
+}
+function pn(m,t,dur,v){
+  const s=SK.reduce((b,k)=>Math.abs(k-m)<Math.abs(b-m)?k:b,SK[0]), buf=buffers[s]; if(!buf) return;
+  const src=ctx.createBufferSource(); src.buffer=buf; const r=Math.pow(2,(m-s)/12); src.playbackRate.value=r;
+  const g=ctx.createGain(), end=Math.min(t+dur,t+buf.duration/r);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.004); g.gain.setValueAtTime(v,Math.max(t+.01,end-Math.min(.12,dur*.3))); g.gain.linearRampToValueAtTime(.0001,end);
+  src.connect(g); g.connect(master); src.start(t); src.stop(end+.02); live.push({src,g}); src.onended=()=>{live=live.filter(x=>x.src!==src)};
+}
+function cut(){ token++; timers.forEach(clearTimeout); timers=[]; if(ctx){ const n=ctx.currentTime; live.forEach(({src,g})=>{try{g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.03);src.stop(n+.05)}catch(e){}}); } live=[];
+  document.querySelectorAll(".n.now").forEach(e=>e.classList.remove("now")); $("play").textContent="▶ Play"; $("allKeys").textContent="▶ All keys"; running=false; }
+const at=(t,fn)=>{ const id=setTimeout(()=>{timers=timers.filter(x=>x!==id);fn()},Math.max(0,(t-ctx.currentTime)*1000)); timers.push(id); };
+const shiftOf=k=>((k+5)%12)-5;   // keep the line in a comfortable range
+const spb=()=>60/(+$("tempo").value*(half?.5:1));
+function chordNotes(root,kind,k){   // root = degree from home; returns midi list (bass first)
+  const pc=(root+k)%12; let bass=36+pc; if(bass<40) bass+=12;
+  const up=IV[kind].slice(1).map(i=>{ let m=48+pc+i; while(m<52) m+=12; while(m>64) m-=12; return m; });
+  return [bass,...up];
+}
+// schedule a stretch of a piece (bars from..to, 0-based, inclusive) at audio time t0; returns its length in seconds
+function schedule(p,k,from,to,t0,withChords=true){
+  const b=spb(), s=shiftOf(k);
+  const tt=(bar,q)=>(bar-from)*4+q;
+  const notes=p.nt.filter(n=>n[0]>=from&&n[0]<=to||(n[0]===-1&&from===0));
+  const lead=notes.length?Math.max(0,-Math.min(...notes.map(n=>tt(n[0],n[1])))):0;
+  const t=q=>t0+(q+lead)*b;
+  if(withChords){
+    const cs=p.ch.filter(c=>c[0]>=from&&c[0]<=to);
+    cs.forEach((c,i)=>{ const q0=tt(c[0],c[1]), nx=cs[i+1], q1=nx?tt(nx[0],nx[1]):(to-from+1)*4;
+      const cn=chordNotes(c[2],c[3],k); pn(cn[0]+0,t(q0),(q1-q0)*b*.9,.55);
+      cn.slice(1).forEach((m,j)=>pn(m,t(q0)+j*.012,(q1-q0)*b*.9,.22)); });
+  }
+  notes.forEach(n=>{ const q=tt(n[0],n[1]); pn(n[3]+s,t(q),Math.max(.1,n[2]*b*.95),.85);
+    const el=document.querySelector(`.n[data-i="${p.nt.indexOf(n)}"]`); if(el){ at(t(q),()=>{ document.querySelectorAll(".n.now").forEach(e=>e.classList.remove("now")); el.classList.add("now"); }); } });
+  return (lead+(to-from+1)*4)*b;
+}
+function cur(){ return DATA[st.cur]; }
+const partRange=p=>part===0?[0,p.bars-1]:[part-1,part-1];
+let running=false;
+async function playOnce(k){
+  await audio(); cut(); const p=cur(), [a,z]=partRange(p);
+  const len=schedule(p,k,a,z,ctx.currentTime+.08);
+  $("play").textContent="■ Stop"; running=true; const my=token;
+  timers.push(setTimeout(()=>{ if(my===token) cut(); },len*1000+120));
+}
+function render(){
+  const p=cur();
+  $("list").innerHTML=DATA.map((q,i)=>`<span class="chip${i===st.cur?" on":""}${st.done.includes(i)?" done":""}${i>0&&!st.done.includes(i-1)&&i!==st.cur&&!st.done.includes(i)?" lock":""}" data-i="${i}">${i+1}${st.done.includes(i)?" ✓":""}</span>`).join("");
+  $("ptitle").textContent=`${st.cur+1}. ${p.name}`;
+  $("pbars").textContent=p.b===p.a?`Bar ${p.a}`:`Bars ${p.a}–${p.b} of the head`;
+  $("pdesc").textContent=p.desc;
+  const seen=[]; p.ch.forEach((c,i)=>{ seen.push(`<span class="ch" data-c="${i}">${DEG[c[2]]}${SUF[c[3]]||""}</span>`); });
+  $("pchords").innerHTML=seen.join("");
+  const opts=["Both bars"].concat(Array.from({length:p.bars},(_,i)=>"Bar "+(i+1)));
+  if(p.bars>2) opts[0]="All "+p.bars+" bars";
+  $("partRow").innerHTML=opts.map((o,i)=>`<span class="chip${i===part?" on":""}" data-p="${i}">${o}</span>`).join("");
+  let h=""; for(let b=0;b<p.bars;b++){
+    const sel=part===0||part===b+1;
+    h+=`<div class="bar${sel?" sel":""}"><div class="lab">Bar ${b+1}</div>`;
+    p.nt.forEach((n,i)=>{ if(n[0]===b||(n[0]===-1&&b===0)){ const c=chordOf(p,n), pc=((n[3]%12)+12)%12; h+=`<span class="nw"><span class="cd${st.hide?" hid":""}">${CDEG[(pc-c[2]+12)%12]}</span><span class="n${st.hide?" hid":""}" data-i="${i}">${DEG[pc]}</span></span>`; } });
+    h+="</div>"; }
+  $("grid").innerHTML=h;
+  $("hide").classList.toggle("on",st.hide); $("hide").textContent=st.hide?"Show numbers":"Hide numbers";
+  $("key").innerHTML=NAMES.map((n,i)=>`<option value="${i}"${i===st.key?" selected":""}>${n}</option>`).join("");
+  $("tempoV").textContent=$("tempo").value;
+}
+$("list").onclick=e=>{ const c=e.target.closest("[data-i]"); if(!c) return; const i=+c.dataset.i; if(c.classList.contains("lock")) return; cut(); st.cur=i; part=0; save(); render(); };
+$("pchords").onclick=e=>{ const c=e.target.closest("[data-c]"); if(!c) return; const x=cur().ch[+c.dataset.c]; c.classList.add("hit"); setTimeout(()=>c.classList.remove("hit"),180);
+  audio().then(()=>{ const m=chordNotes(x[2],x[3],st.key)[0]; pn(m,ctx.currentTime+.02,2.2,.9); }); };
+$("partRow").onclick=e=>{ const c=e.target.closest("[data-p]"); if(!c) return; cut(); part=+c.dataset.p; render(); };
+$("grid").onclick=e=>{ const n=e.target.closest(".n"); if(!n) return; if(st.hide){ n.classList.remove("hid"); const cd=n.previousElementSibling; if(cd) cd.classList.remove("hid"); } audio().then(()=>{ const p=cur(),x=p.nt[+n.dataset.i]; pn(x[3]+shiftOf(st.key),ctx.currentTime+.02,.9,.85); }); };
+$("play").onclick=()=>{ if(running){ cut(); return; } playOnce(st.key); };
+$("slow").onclick=()=>{ half=!half; $("slow").classList.toggle("on",half); };
+$("hide").onclick=()=>{ st.hide=!st.hide; save(); render(); };
+$("key").onchange=e=>{ st.key=+e.target.value; save(); };
+$("tempo").addEventListener("input",()=>{ $("tempoV").textContent=$("tempo").value; });
+$("stop").onclick=()=>{ cut(); $("msg").textContent="Stopped."; };
+$("done").onclick=()=>{ cut(); if(!st.done.includes(st.cur)) st.done.push(st.cur); if(st.cur<DATA.length-1) st.cur++; part=0; save(); render(); window.scrollTo(0,0); };
+// All keys: home → piece with chords → your turn (silent) → piece again → next key
+$("allKeys").onclick=async()=>{
+  if(running){ cut(); return; }
+  await audio(); cut(); running=true; $("allKeys").textContent="■ Stop"; const my=token;
+  const p=cur(), [a,z]=partRange(p); let bag=[];
+  const wait=ms=>new Promise(r=>{ const id=setTimeout(()=>{timers=timers.filter(x=>x!==id);r()},ms); timers.push(id); });
+  const hid=st.hide; if(!hid){ st.hide=true; render(); }
+  let round=0;
+  while(my===token){
+    if(!bag.length) bag=[0,1,2,3,4,5,6,7,8,9,10,11].sort(()=>Math.random()-.5);
+    const k=bag.pop(); round++; $("keybig").textContent=NAMES[k]; $("key").value=k;
+    const b=spb(), t=ctx.currentTime+.1;
+    $("msg").textContent=`Key ${NAMES[k]}: home`;
+    [0,4,7].forEach((i,j)=>pn(48+((k+i)%12)+(((k+i)%12)<4?12:0),t+j*.02,2*b,.5)); pn(36+k+(k<4?12:0),t,2*b,.55);
+    await wait(2.4*b*1000); if(my!==token) break;
+    $("msg").textContent=`Key ${NAMES[k]}: listen`;
+    let len=schedule(p,k,a,z,ctx.currentTime+.05); await wait(len*1000+150); if(my!==token) break;
+    $("msg").textContent=`Key ${NAMES[k]}: your turn`; await wait(len*1000+300); if(my!==token) break;
+    $("msg").textContent=`Key ${NAMES[k]}: once more`;
+    len=schedule(p,k,a,z,ctx.currentTime+.05); await wait(len*1000+400);
+  }
+  if(!hid){ st.hide=false; render(); }
+};
+render();
+</script>
+<script src="lab.js"></script>
+</body></html>

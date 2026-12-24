@@ -22,6 +22,7 @@
       ['speed.html', '⚡ Speed drill'],
       ['home-base.html', '🏠 Triad Home Base'],
       ['solo-ear.html', '🎹 Solo Ear Lessons'],
+      ['solo-pieces.html', '🧩 Solo Pieces (Donna Lee)'],
       ['blues.html?focus=14', '1 → 4'],
       ['blues.html', 'Blues Vocab'],
       ['triad-trainer.html', 'Major Triad Trainer'],
@@ -830,4 +831,27 @@
   const end = e => { if (r && r.moved && r.el.value !== r.v) { r.el.value = r.v; fire(r.el); } r = null; };
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);
+})();
+
+/* Every slider remembers where you left it, per page (volumes, tempo, repeats...).
+   Sliders that already keep their own value are left alone. */
+(function () {
+  const OWN = new Set(['dvol', 'nRMin', 'nRMax', 'bpmRange', 'gSwing', 'pgGVol']);
+  const page = (location.pathname.split('/').pop() || 'index.html');
+  const key = el => 'lab:rng:' + page + ':' + el.id;
+  const ok = el => el && el.tagName === 'INPUT' && el.type === 'range' && el.id && !OWN.has(el.id) && !el.hasAttribute('data-k');
+  const save = e => { const el = e.target; if (!ok(el)) return; try { localStorage.setItem(key(el), el.value); } catch (_) {} };
+  document.addEventListener('input', save, true);
+  document.addEventListener('change', save, true);
+  window.addEventListener('load', () => {
+    document.querySelectorAll('input[type=range]').forEach(el => {
+      if (!ok(el)) return;
+      let v = null; try { v = localStorage.getItem(key(el)); } catch (_) {}
+      if (v === null || v === '' || v === el.value) return;
+      el.value = v;
+      if (el.value !== v) return;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
 })();

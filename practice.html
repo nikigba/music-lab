@@ -105,6 +105,12 @@
   <div class="blk" id="pgBlk"><div class="hd"><span class="dotc" style="background:#9a8ee0"></span><span class="nm">Progressions</span><span class="min">4 min · every day</span></div>
     <div class="task"><div class="deg" id="pgName"></div><span id="pgD"></span></div>
     <div class="row"><a href="home-base.html" id="pgGo">Open Home Base → Progressions tab →</a><button class="check" id="pgChk" type="button"></button></div></div>
+  <div class="blk" id="spBlk"><div class="hd"><span class="dotc" style="background:#e9a0b4"></span><span class="nm">Solo pieces</span><span class="min">4 min · every day</span></div>
+    <div class="task"><div class="deg" id="spName"></div><span id="spD"></span></div>
+    <div class="row"><a href="solo-pieces.html" id="spGo">Open Solo Pieces →</a><button class="check" id="spChk" type="button"></button></div></div>
+  <div class="blk" id="sgBlk"><div class="hd"><span class="dotc" style="background:#8fd0c4"></span><span class="nm">Sing chord tones</span><span class="min">3 min · every day</span></div>
+    <div class="task"><div class="deg" id="sgName"></div><span id="sgD"></span></div>
+    <div class="row"><a href="home-base.html" id="sgGo">Open Home Base → Sing chord tones →</a><button class="check" id="sgChk" type="button"></button></div></div>
   <div class="blk" id="singBlk"><div class="hd"><span class="dotc" style="background:#8ec5e6"></span><span class="nm">Sing over the drone</span><span class="min" id="singStep">2 min · optional</span></div>
     <div class="task"><div class="deg" id="singNotes"></div>Drone on, no instrument, no screen. Sing little melodies using only these notes: home, away from home, home. Nothing to get right, and it doesn't count as done or not done for the day's plan. Once a week, record one take and compare it with last week's.</div>
     <div class="row"><button class="check" id="singChk" type="button"></button></div></div>
@@ -320,7 +326,7 @@ function render(){
   for(let i=6;i>=0;i--){ const dd=state.days[dkey(new Date(Date.now()-i*DAY))], el=document.createElement("div");
     el.className="dot"+(i===0?" today":"");
     if(dd&&dd.done.every(Boolean)&&dd.done.length) el.classList.add("full");
-    else if(dd&&(dd.done.some(Boolean)||dd.cell||dd.silent||dd.met||dd.pg||dd.sing)) el.classList.add("part");
+    else if(dd&&(dd.done.some(Boolean)||dd.cell||dd.silent||dd.met||dd.pg||dd.pieces||dd.sgt||dd.sing)) el.classList.add("part");
     wk.appendChild(el); }
   // blocks
   const bl=$("blocks"); bl.innerHTML="";
@@ -368,6 +374,24 @@ function render(){
     $("pgBlk").classList.toggle("done",on2); pb.textContent=on2?"✓":"○";
     pb.setAttribute("aria-label","Did the progressions practice today"); pb.setAttribute("aria-pressed",String(on2));
     pb.onclick=()=>{ d.pg=!d.pg; d.at=Date.now(); save(); render(); }; }
+  { let sp={}; try{ sp=JSON.parse(localStorage.getItem("lab:pieces")||"{}"); }catch(e){}
+    const NM=["Turn on the 7, slide down, arpeggio from the 3rd","Turn around 1, then chromatic steps down","Ninth arpeggio up on the ii, V7 climbs and drops","Major 7 arpeggio up, then arpeggio from the b3 of the ii","Scale run down from the 5, chromatic neighbour on the b7","Chromatic climb, run down, VI7 arpeggio from the 3rd","Chromatic walk-down, arpeggio up, chromatic drop","ii arpeggios and an enclosure into the V7","Bridge: neighbours around 7 and 2, then run down","Chromatic wiggles around 3, 4 and 5","1-2-1-7 turn, then diminished arpeggio","Two ii-Vs: run down, arpeggio up","Ending turnaround: arpeggio and chromatic line to #4","Last bars: landing on the 5"];
+    const ci=Math.min(+sp.cur||0,NM.length-1), fin=(sp.done||[]).length>=NM.length;
+    $("spName").textContent=fin?"Donna Lee: all pieces done":"Donna Lee, piece "+(ci+1)+": "+NM[ci];
+    $("spD").textContent=fin?"Pick any piece and take it round all keys again.":"Listen to it bar by bar, then Hide numbers and sing it back. Then All keys: play it by ear in each new key. Tap Got it when it feels easy.";
+    const on=!!d.pieces, xb=$("spChk");
+    $("spBlk").classList.toggle("done",on); xb.textContent=on?"✓":"○";
+    xb.setAttribute("aria-label","Did the solo pieces practice today"); xb.setAttribute("aria-pressed",String(on));
+    xb.onclick=()=>{ d.pieces=!d.pieces; d.at=Date.now(); save(); render(); }; }
+  { let sg={}; try{ sg=JSON.parse(localStorage.getItem("thb.sg")||"{}"); }catch(e){}
+    const LN=["Root","Root, then the 5th","1 3 5","5 1 3","7th chords: 1 3 5 7"], lv=Math.max(1,Math.min(5,+sg.level||1));
+    $("sgName").textContent="Level "+lv+": "+LN[lv-1];
+    $("sgD").textContent="A random chord plays and the name stays hidden. Hum the first note in your head, then sing it in the gap. Check against the notes that follow. Move up a level only when it feels boring.";
+    const on=!!d.sgt, gb=$("sgChk");
+    $("sgBlk").classList.toggle("done",on); gb.textContent=on?"✓":"○";
+    gb.setAttribute("aria-label","Did the sing chord tones practice today"); gb.setAttribute("aria-pressed",String(on));
+    $("sgGo").onclick=()=>{ try{ localStorage.setItem("thb.tab","sg"); }catch(e){} };
+    gb.onclick=()=>{ d.sgt=!d.sgt; d.at=Date.now(); save(); render(); }; }
   $("singStep").textContent="step "+(d.plan.length+2)+" · 2 min · optional";
   { $("singNotes").textContent="1 · 3 · 5"+(state.set.third?" · plus the 4 triad's notes":"")+" · plus "+CELL.deg;
     const on=!!d.sing, gb=$("singChk");

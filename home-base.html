@@ -150,6 +150,8 @@
   body[data-mode="pg"] .m-tri{display:none!important}
   body:not([data-mode="pg"]) .m-pg{display:none!important}
   body[data-mode="pg"] .nopg{display:none!important}
+  body[data-sing="1"] .m-pg{display:none!important}
+  body:not([data-sing="1"]) .m-sg{display:none!important}
   body:not([data-mode="iv"]):not([data-mode="tr"]):not([data-mode="pg"]) #triName{display:none!important}
   body[data-mode="pg"] #triName{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .12s,filter .12s}
   body[data-mode="pg"] #triName.hit{transform:scale(1.12);filter:brightness(1.35)}
@@ -174,6 +176,7 @@
     <button class="tab" data-t="tr" role="tab" id="trTab"><b>△</b>Triads</button>
     <button class="tab" data-t="c" role="tab" id="cTab"><b>♪</b>Cells</button>
     <button class="tab" data-t="pg" role="tab" id="pgTab"><b>→</b>Progressions</button>
+    <button class="tab" data-t="sg" role="tab" id="sgTab"><b>🎤</b>Sing chord tones</button>
     <button class="tab later" data-t="2" role="tab"><b>2</b>I7 as home</button>
     <button class="tab later" data-t="3" role="tab"><b>3</b>Blue rub</button>
     <button class="tab later" data-t="4" role="tab"><b>4</b>I7 → IV7</button>
@@ -309,6 +312,18 @@
     </div>
   </details>
 
+  <details open class="m-sg" id="sgPanel">
+    <summary><span>Sing chord tones</span></summary>
+    <div class="body">
+      <div class="grp">Level · stay on one until it's boring</div>
+      <div class="toggles" id="sgLevels"></div>
+      <div class="how" id="sgHow" style="font-size:12.5px"></div>
+      <div class="grp">Chord name</div>
+      <div class="toggles" id="sgNameT"></div>
+      <div class="how" style="font-size:12.5px">A random chord in a random key plays. Silent gap: sing the notes. Then the chord plays again with the notes, so you can check. Hum the first note in your head before you sing it.</div>
+    </div>
+  </details>
+
   <details open class="m-pg">
     <summary><span>Progressions</span></summary>
     <div class="body">
@@ -319,7 +334,7 @@
       <div class="how" id="pgHow" style="font-size:12.5px"></div>
       <div class="grp">Guide tones: the 3rd and 7th as a line</div>
       <div class="toggles" id="pgGuideT"></div>
-      <div id="pgFadeW"><div class="grp">Which chords have them</div><div class="toggles" id="pgFadeT"></div></div>
+      <div id="pgFadeW"><div class="grp">First time through: which chords are silent</div><div class="toggles" id="pgFadeT"></div></div>
       <div class="row" id="pgGVolW"><label>Guide-tone volume</label><input type="range" id="pgGVol" min="0" max="200" step="5" style="flex:1;accent-color:var(--home)"><span id="pgGVolV" style="min-width:46px;text-align:right"></span></div>
       <div class="how" id="pgGuideHow" style="font-size:12.5px"></div>
       <div class="row"><label>New key after</label><select id="pgRounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="4">4 rounds</option><option value="0">Never</option></select></div>
@@ -445,12 +460,12 @@
   function show(t){
     if(!tabs.some(b=>b.dataset.t===t)) t="1";
     tabs.forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-    const pane=(t==="iv"||t==="f"||t==="c"||t==="tr"||t==="pg")?"1":t;
+    const pane=(t==="iv"||t==="f"||t==="c"||t==="tr"||t==="pg"||t==="sg")?"1":t;
     document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="pane"+pane));
-    const mode=(t==="iv"||t==="f")?"iv":t==="tr"?"tr":t==="pg"?"pg":"tri", away=t==="f"?"IV":"V";
+    const mode=(t==="iv"||t==="f")?"iv":t==="tr"?"tr":(t==="pg"||t==="sg")?"pg":"tri", away=t==="f"?"IV":"V";
     const cm=t==="c"?"1":"0";
-    const changed=document.body.dataset.mode!==mode||(mode==="iv"&&document.body.dataset.away!==away)||(document.body.dataset.cells||"0")!==cm;
-    document.body.dataset.mode=mode; document.body.dataset.away=away; document.body.dataset.cells=cm;
+    const changed=document.body.dataset.mode!==mode||(mode==="iv"&&document.body.dataset.away!==away)||(document.body.dataset.cells||"0")!==cm||(document.body.dataset.sing||"0")!==(t==="sg"?"1":"0");
+    document.body.dataset.mode=mode; document.body.dataset.away=away; document.body.dataset.cells=cm; document.body.dataset.sing=t==="sg"?"1":"0";
     if(changed) window.dispatchEvent(new CustomEvent("thb:mode"));
     try{localStorage.setItem("thb.tab",t)}catch(e){}
   }
@@ -715,7 +730,7 @@ function makeDeparture(){
 let queue=[], cycle=0;
 const MODE=()=>{ const m=document.body.dataset.mode; return m==="iv"||m==="tr"||m==="pg"?m:"tri"; };
 function refill(){
-  const moved=keyStep(), n0=queue.length;
+  const moved=document.body.dataset.sing==="1"?false:keyStep(), n0=queue.length;
   if(MODE()==="iv") refillIV(); else if(MODE()==="tr"&&window.refillTR) refillTR(); else if(MODE()==="pg"&&window.refillPG) refillPG(); else refillTri();
   const fresh=queue.slice(n0); fresh.forEach(it=>{ if(it.key==null) it.key=curKey; });
   if(moved){
@@ -1125,7 +1140,8 @@ function ivLabels(kk){
 $("key").addEventListener("change",()=>{ curKey=+$("key").value; keySave(); ivLabels(); keyTag(curKey); }); ivLabels();
 // "playing" is declared further down; on page load it doesn't exist yet, so ask safely
 const isPlaying=()=>{ try{ return playing; }catch(e){ return false; } };
-function keyTag(k){ $("keyTag").innerHTML = `Key of <b>${KEYS[k]}</b>` + (KEYMOVE.mode!=="stay"&&isPlaying()?" · moving":""); }
+function keyTag(k,it){ if(document.body.dataset.sing==="1"){ $("keyTag").innerHTML = it&&it.hideAll ? "Which note is the root?" : it ? `Root <b>${KEYS[k]}</b>` : ""; return; }
+  $("keyTag").innerHTML = `Key of <b>${KEYS[k]}</b>` + (KEYMOVE.mode!=="stay"&&isPlaying()?" · moving":""); }
 keyTag(curKey);
 // the strip marks the away triad's notes as well as home's
 function ivStrip(){ document.querySelectorAll(".cell").forEach((c,i)=>c.classList.toggle("vt",MODE()==="iv"&&AW().pcs.includes(i))); }
@@ -1532,7 +1548,7 @@ const droneRate=k=>Math.pow(2,(k>5?k-12:k)/12);
 let droneKey=null, drones=[], KEYREC=null;   // KEYREC: [time, key] while planning the screen-off audio file
 function startDrone(){
   droneKey=KEY();
-  if(!droneBuf) return;
+  if(!droneBuf||document.body.dataset.sing==="1") return;   // Sing chord tones: the roots move every round, so no drone
   const g=ctx.createGain(), src=ctx.createBufferSource();
   src.buffer=droneBuf; src.loop=true; src.playbackRate.value=droneRate(droneKey);
   src.connect(g); g.connect(droneBus);
@@ -1570,7 +1586,7 @@ function noteTimes(n){
 function scheduleItem(it,t0){
   const k=it.key==null?KEY():it.key, b=base(k); let t=t0;
   const gapMode=$("gap").value;
-  if(k!==droneKey) droneTo(k,t);
+  if(k!==droneKey&&document.body.dataset.sing!=="1") droneTo(k,t);
   // a new key: the drone alone for a moment, so the new ground settles before anything is played on it
   if(it.lead){ uiEvents.push({time:t,type:"key",it}); t+=it.lead; }
   // Sing first: a silent moment to sing the away before it plays (preGap is in beats)
@@ -1631,7 +1647,7 @@ let revealed=new Set(), shown=null;
 function render(it,hl,mode){
   const c=COLORS[mode]; $("stage").style.setProperty("--glow",c); $("stage").style.setProperty("--c",c); $("stage").style.borderColor=mode==="dep"?"#5a3027":"var(--line)";
   $("status").firstChild.textContent=KINDNAME[mode]||"";
-  if(it.key!=null&&it.key!==shownKey){ shownKey=it.key; ivLabels(it.key); keyTag(it.key); }
+  if(it.key!=null&&(it.key!==shownKey||document.body.dataset.sing==="1")){ shownKey=it.key; ivLabels(it.key); keyTag(it.key,it); }
   $("where").textContent= it.where || (it.kind==="global" ? `Round ${it.cycle}` : `Round ${it.cycle} · shape ${it.pair}/${it.P}`);
   const hideDep = state.hide && it.kind==="dep";
   if(it.revealOf && !it.scored) ivReveal(it);
@@ -2165,17 +2181,17 @@ favUI();
     listen:"Each progression plays with its name showing. Just listen."};
   const $p=id=>document.getElementById(id);
   function ui(){
-    $p("pgChips").innerHTML=P.map(([id,n])=>`<span class="tg${S.sel.includes(id)?" on":""}" data-id="${id}">${n}</span>`).join("");
+    $p("pgChips").innerHTML=`<span class="tg${S.sel.length===P.length?" on":""}" data-all="1">All</span>`+P.map(([id,n])=>`<span class="tg${S.sel.includes(id)?" on":""}" data-id="${id}">${n}</span>`).join("");
     $p("pgModeT").innerHTML=[["guess","Guess, then hear it again"],["listen","Just listen"]].map(([k,n])=>`<span class="tg${S.mode===k?" on":""}" data-m="${k}">${n}</span>`).join("");
     $p("pgHow").textContent=HOW[S.mode]; $p("pgRounds").value=String(S.rounds);
     $p("pgGuideT").innerHTML=[["off","Off"],["3","3rd only"],["37","3rd and 7th"]].map(([k,n])=>`<span class="tg${S.guide===k?" on":""}" data-g="${k}">${n}</span>`).join("");
-    $p("pgFadeT").innerHTML=[["auto","Fade out over the keys"],["all","Every chord"],["one","One chord silent"],["half","Half silent"],["none","All silent"]].map(([k,n])=>`<span class="tg${S.fade===k?" on":""}" data-f="${k}">${n}</span>`).join("");
+    $p("pgFadeT").innerHTML=[["auto","Random first pass"],["all","Every chord, once"],["one","One chord silent first"],["half","Half silent first"],["none","All silent first"]].map(([k,n])=>`<span class="tg${S.fade===k?" on":""}" data-f="${k}">${n}</span>`).join("");
     $p("pgFadeW").style.display=S.guide==="off"?"none":""; $p("pgGVolW").style.display=S.guide==="off"?"none":"";
     $p("pgGVol").value=S.gvol; $p("pgGVolV").textContent=S.gvol+"%";
-    $p("pgGuideHow").textContent=S.guide==="off"?"Off: only the chords play.":"The 3rd"+(S.guide==="37"?" and 7th":"")+" of each chord sounds as a soft line above it, joined smoothly from chord to chord. "+(S.fade==="auto"?"Fade: the first key has them on every chord, the next key drops one chord, then half, then all, then it starts again. Sing the line through the silent chords. The screen shows what you missed at the end.":"Chords without them are picked at random each round. Sing the line through the silent chords. The screen shows what you missed at the end.");
+    $p("pgGuideHow").textContent=S.guide==="off"?"Off: only the chords play.":"The 3rd"+(S.guide==="37"?" and 7th":"")+" of each chord sounds as a soft line above it, joined smoothly from chord to chord. "+(S.fade==="all"?"":"Every progression plays twice. First time, some chords (or all of them) come without the notes: sing the line through the silence. The screen lists what you missed. Second time, every chord has them, so you can check. "+(S.fade==="auto"?"Which chords are silent in the first pass is random each time.":"")+(S.mode==="guess"?" (In Guess mode the progression plays once.)":""));
   }
   function changed(){ keep(); ui(); try{ if(playing) queue=[]; }catch(e){} }
-  $p("pgChips").onclick=e=>{ const b=e.target.closest("[data-id]"); if(!b) return; const i=S.sel.indexOf(b.dataset.id); if(i>=0){ if(S.sel.length>1) S.sel.splice(i,1); } else S.sel.push(b.dataset.id); changed(); };
+  $p("pgChips").onclick=e=>{ if(e.target.closest("[data-all]")){ S.sel=S.sel.length===P.length?[S.sel[0]]:P.map(p=>p[0]); changed(); return; } const b=e.target.closest("[data-id]"); if(!b) return; const i=S.sel.indexOf(b.dataset.id); if(i>=0){ if(S.sel.length>1) S.sel.splice(i,1); } else S.sel.push(b.dataset.id); changed(); };
   $p("pgModeT").onclick=e=>{ const b=e.target.closest("[data-m]"); if(!b) return; S.mode=b.dataset.m; changed(); };
   $p("pgGuideT").onclick=e=>{ const b=e.target.closest("[data-g]"); if(!b) return; S.guide=b.dataset.g; changed(); };
   $p("pgFadeT").onclick=e=>{ const b=e.target.closest("[data-f]"); if(!b) return; S.fade=b.dataset.f; changed(); };
@@ -2198,6 +2214,7 @@ favUI();
   const LEVEL={all:"every chord has them",one:"one chord silent",half:"half the chords silent",none:"all chords silent"};
   let last=null;
   window.refillPG=function(){
+    if(document.body.dataset.sing==="1") return window.refillSG();
     cycle++;
     const order=S.sel.slice().sort(()=>Math.random()-.5);
     if(order.length>1&&order[0]===last) order.push(order.shift());
@@ -2206,21 +2223,73 @@ favUI();
     order.forEach(id=>{
       const [,name,str]=P.find(p=>p[0]===id), ch=str.split(" ").map(parse);
       // guide tones: which chords get them this round, and the line itself (each note placed close to the one before)
-      let lvl=S.fade==="auto"?["all","one","half","none"][(S.rounds?Math.floor((cycle-1)/S.rounds):cycle-1)%4]:S.fade;
-      const silent=new Set(), want=S.guide==="off"?0:lvl==="none"?ch.length:lvl==="one"?1:lvl==="half"?Math.max(1,Math.floor(ch.length/2)):0;
-      if(S.guide!=="off"&&lvl==="none") ch.forEach((c,i)=>silent.add(i)); else { const idx=ch.map((c,i)=>i).sort(()=>Math.random()-.5); idx.slice(0,want).forEach(i=>silent.add(i)); }
+      // Guide tones: every progression plays twice. First pass: none or some chords have them (sing through the silence); second pass: all of them (check).
+      const twice=S.guide!=="off"&&S.mode!=="guess";
+      let lvl=S.guide==="off"?"all":S.fade==="auto"?(twice?["none","none","half","one"][Math.floor(Math.random()*4)]:["all","one","half","none"][(S.rounds?Math.floor((cycle-1)/S.rounds):cycle-1)%4]):S.fade;
+      const pick=lv=>{ const sil=new Set(), want=S.guide==="off"?0:lv==="none"?ch.length:lv==="one"?1:lv==="half"?Math.max(1,Math.floor(ch.length/2)):0;
+        if(S.guide!=="off"&&lv==="none") ch.forEach((c,i)=>sil.add(i)); else { const idx=ch.map((c,i)=>i).sort(()=>Math.random()-.5); idx.slice(0,want).forEach(i=>sil.add(i)); } return sil; };
       let prev=0; const gl=ch.map((c,i)=>{ const cb=i===ch.length-1?3:2, s3=near(prev,(c.r+TH[c.q])%12), g=[{s:s3,at:0,len:S.guide==="37"?1:cb}]; prev=s3;
         if(S.guide==="37"){ const s7=near(prev,(c.r+SE[c.q])%12); g.push({s:s7,at:1,len:cb-1}); prev=s7; } return g; });
-      const miss=ch.map((c,i)=>silent.has(i)?`${c.id}: ${DEG[(c.r+TH[c.q])%12]}${S.guide==="37"?" → "+DEG[(c.r+SE[c.q])%12]:""}`:null).filter(Boolean);
-      const gtag=S.guide==="off"?"":` · ${LEVEL[lvl]}`;
-      const play=hide=>ch.map((c,i)=>{ const v=voice(c), end=i===ch.length-1;
-        return {kind:end?"ret":"away",triName:c.id,hideAll:hide,line:v.slice(1).map(s=>({s})),noLine:true,tight:true,chordNotes:v,chordBeats:end?3:2,cycle,guide:(S.guide==="off"||silent.has(i))?null:gl[i],
-          desc:hide?"Which one is it?":name,where:hide?`Round ${cycle}${gtag}`:`Round ${cycle} · ${name}${gtag}`}; });
-      const rest=(beats,hide,text)=>{ const tx=(!hide&&miss.length)?`${text} · silent: ${miss.join(", ")}`:text; return {kind:"away",triName:hide?"?":"1",hideAll:hide,line:[],noLine:true,wait:beats,youText:tx,desc:tx,cycle,where:hide?`Round ${cycle}${gtag}`:`Round ${cycle} · ${name}${gtag}`}; };
-      if(S.mode==="guess") queue.push(...play(true),rest(5,true,"Which one was it?"),...play(false),rest(2,false,name));
-      else queue.push(...play(false),rest(2,false,name));
+      const passes=(twice&&lvl!=="all")?[lvl,"all"]:[lvl];
+      passes.forEach((pl,pi)=>{
+        const silent=pick(pl);
+        const miss=ch.map((c,i)=>silent.has(i)?`${c.id}: ${DEG[(c.r+TH[c.q])%12]}${S.guide==="37"?" → "+DEG[(c.r+SE[c.q])%12]:""}`:null).filter(Boolean);
+        const gtag=S.guide==="off"?"":passes.length>1?` · ${pi===0?"first time: "+LEVEL[pl]:"second time: with the notes"}`:` · ${LEVEL[pl]}`;
+        const play=hide=>ch.map((c,i)=>{ const v=voice(c), end=i===ch.length-1;
+          return {kind:end?"ret":"away",triName:c.id,hideAll:hide,line:v.slice(1).map(s=>({s})),noLine:true,tight:true,chordNotes:v,chordBeats:end?3:2,cycle,guide:(S.guide==="off"||silent.has(i))?null:gl[i],
+            desc:hide?"Which one is it?":name,where:hide?`Round ${cycle}${gtag}`:`Round ${cycle} · ${name}${gtag}`}; });
+        const rest=(beats,hide,text)=>{ const tx=(!hide&&miss.length)?`${text} · silent: ${miss.join(", ")}`:text; return {kind:"away",triName:hide?"?":"1",hideAll:hide,line:[],noLine:true,wait:beats,youText:tx,desc:tx,cycle,where:hide?`Round ${cycle}${gtag}`:`Round ${cycle} · ${name}${gtag}`}; };
+        if(S.mode==="guess") queue.push(...play(true),rest(5,true,"Which one was it?"),...play(false),rest(2,false,name));
+        else queue.push(...play(false),rest(2,false,pi===0&&passes.length>1?"Now with the notes":name));
+      });
     });
   };
+})();
+</script>
+<script>
+(function(){
+  const $s=id=>document.getElementById(id);
+  const S={level:1,name:false};
+  try{ Object.assign(S,JSON.parse(localStorage.getItem("thb.sg")||"{}")); }catch(e){}
+  const keep=()=>{ try{ localStorage.setItem("thb.sg",JSON.stringify(S)); }catch(e){} };
+  const LV=[
+    {n:"1 · Root",how:"Find the root of the chord and sing it. Nothing else. Stay here until you land it every time.",tones:"root"},
+    {n:"2 · Root, 5th",how:"The root, then the 5th above it. The 5th is the most stable note after the root.",tones:"root and 5th"},
+    {n:"3 · 1 3 5",how:"Up the triad from the root. Major and minor chords: the 3rd is the one that changes.",tones:"1, 3, 5"},
+    {n:"4 · 5 1 3",how:"Start on the 5th (below the root), then the root, then the 3rd. The same notes, new starting point.",tones:"5, 1, 3"},
+    {n:"5 · 7th chords",how:"Up a seventh chord from the root: 1, 3, 5, 7. Major 7, minor 7, dominant 7 and half-diminished.",tones:"1, 3, 5, 7"}
+  ];
+  const NAMES=["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const Q={M:{suf:"",ch:[-12,0,4,7],third:4,sev:null},m:{suf:"m",ch:[-12,0,3,7],third:3,sev:null},
+    maj7:{suf:"Δ7",ch:[-12,4,7,11],third:4,sev:11},min7:{suf:"m7",ch:[-12,3,7,10],third:3,sev:10},dom7:{suf:"7",ch:[-12,4,7,10],third:4,sev:10},hd:{suf:"ø",ch:[-12,3,6,10],third:3,fifth:6,sev:10}};
+  const lineOf=(lvl,q)=>{ const f=q.fifth||7;
+    return lvl===1?[0]:lvl===2?[0,f]:lvl===3?[0,q.third,f]:lvl===4?[f-12,0,q.third]:[0,q.third,f,q.sev]; };
+  const POOL=lvl=>lvl===5?["maj7","min7","dom7","hd"]:["M","m"];
+  let lastRoot=-1;
+  window.refillSG=function(){
+    cycle++;
+    const lvl=S.level, L=LV[lvl-1];
+    let root; do{ root=Math.floor(Math.random()*12); }while(root===lastRoot); lastRoot=root;
+    const pool=POOL(lvl), qk=pool[Math.floor(Math.random()*pool.length)], q=Q[qk];
+    const line=lineOf(lvl,q), nm=NAMES[root]+q.suf, where=`Round ${cycle} · level ${lvl}`;
+    const hide=!S.name;
+    queue.push({kind:"away",key:root,triName:hide?"?":nm,hideAll:hide,line:[],noLine:true,tight:true,chordNotes:q.ch,chordBeats:3,cycle,
+      desc:`Sing: ${L.tones}`,where});
+    queue.push({kind:"away",key:root,triName:hide?"?":nm,hideAll:hide,line:[],noLine:true,wait:line.length+3,cycle,
+      youText:`Your turn: sing ${L.tones}`,desc:`Your turn: sing ${L.tones}`,where});
+    queue.push({kind:"away",key:root,triName:nm,line:line.map(x=>({s:x})),chordNotes:q.ch,chordBeats:2,cycle,
+      desc:`${nm}: ${L.tones}`,where:where+" · check"});
+    queue.push({kind:"away",key:root,triName:nm,hideAll:false,line:[],noLine:true,wait:2,cycle,
+      youText:`Sing it once more with the notes`,desc:`${nm}: ${L.tones}`,where:where+" · check"});
+  };
+  function ui(){
+    $s("sgLevels").innerHTML=LV.map((l,i)=>`<span class="tg${S.level===i+1?" on":""}" data-l="${i+1}">${l.n}</span>`).join("");
+    $s("sgHow").textContent=LV[S.level-1].how;
+    $s("sgNameT").innerHTML=`<span class="tg${S.name?" on":""}" data-n="1">${S.name?"Name shown":"Name hidden"}</span>`;
+  }
+  $s("sgLevels").onclick=e=>{ const b=e.target.closest("[data-l]"); if(!b) return; S.level=+b.dataset.l; keep(); ui(); window.dispatchEvent(new CustomEvent("thb:mode")); };
+  $s("sgNameT").onclick=()=>{ S.name=!S.name; keep(); ui(); window.dispatchEvent(new CustomEvent("thb:mode")); };
+  ui();
 })();
 </script>
 
