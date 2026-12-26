@@ -1,9 +1,10 @@
 /* Night mode: a black screen, optional vibration, and four games that train your sense of time without an instrument.
-   Vanishing beat · Tempo guess · 3 against 2 · Double time */
+   Vanishing beat · Tempo guess · 3 against 2 · Double time · four triplet games */
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
   const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, pmin: 50, pmax: 90 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  if (S.game === 'tgrid') S.game = 'techo';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -40,7 +41,7 @@
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
   document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden><div id="nGlow"></div>
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
-      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button></div></div>
+      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button><button data-v="tvanish">Triplet vanish</button><button data-v="techo">Triplet echo</button><button data-v="tswap">Swap grid</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
       <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
@@ -76,6 +77,7 @@
     if (S.buzz !== 'off') { try { navigator.vibrate && navigator.vibrate([50, 40, 50, 40, 140]); } catch (e) {} }
   }
   const click = (t, accent) => tone(t, 'sine', accent ? 2000 : 1500, accent ? .6 : .5, .05);
+  const cue = t => { tone(t, 'sine', 3100, .16, .03); tone(t, 'triangle', 1050, .22, .07); };   // soft, bright tick: your turn starts now
   const wood = t => { tone(t, 'triangle', 392, .5, .09); tone(t, 'sine', 784, .12, .09); };
   const padL = t => { tone(t, 'triangle', 196, .75, .2); tone(t, 'sine', 98, .4, .2); };   // low thump = left pad
   const padR = t => { tone(t, 'sine', 784, .5, .14); tone(t, 'sine', 1568, .14, .14); };   // bright ping = right pad
@@ -102,7 +104,7 @@
           } else {
             if (k === 0) { tone(t, 'sine', 900, .22, .06); this.sil = { t0: t, targets: [], j0: j }; at(t, () => say('Silent', 'The soft tick is beat 1. Tap on it, then every beat. Keep the tempo in your head', '')); }
             if (k < L) this.sil.targets.push(t);   // beat L + 1 is a grace beat, not scored
-            if (k === L) { const s = this.sil; at(t + spb, () => this.judge(s)); }
+            if (k === L) { const s = this.sil; at(t + spb + 2 * lag(), () => this.judge(s)); }
           }
         }
         return spb;
@@ -198,14 +200,14 @@
           if (phase === 1) this.res = { t0: t, spb, T, L: [], R: [] };
         }
         if (phase > 0) { this.res.L.push(...L2); this.res.R.push(...L3); }
-        if (phase === 2 && w === 3) { const r = this.res; at(t + T + .15, () => this.judge(r)); }
+        if (phase === 2 && w === 3) { const r = this.res; at(t + T + .15 + 2 * lag(), () => this.judge(r)); }
         return T;
       },
       judge(r) {
         const win = { L: r.spb * .3, R: r.T / 3 * .3 };
         const snap = this.taps.map(x => ({ t: x.t, side: x.side }));   // kept for the Visualise view
         const mt = (side, targets) => { const taps = snap.filter(x => x.side === side), used = new Set(); return targets.map(g => { let bi = -1, best = 0; taps.forEach((x, n) => { if (used.has(n)) return; const e = x.t - g; if (Math.abs(e) < win[side] && (bi < 0 || Math.abs(e) < Math.abs(best))) { bi = n; best = e; } }); if (bi < 0) return { t: g, e: null }; used.add(bi); return { t: g, e: best }; }); };
-        LASTR = { t0: r.t0, T: r.T, bpm: Math.round(60 / r.spb), L: mt('L', r.L), R: mt('R', r.R) }; $('#nVizBtn').hidden = false;
+        LASTR = { game: 'poly', t0: r.t0, T: r.T, bpm: Math.round(60 / r.spb), L: mt('L', r.L), R: mt('R', r.R) }; $('#nVizBtn').hidden = false;
         const score = side => { const taps = this.taps.filter(x => x.side === side).map(x => x.t); let hit = 0;
           r[side].forEach(g => { let bi = -1; taps.forEach((x, n) => { if (Math.abs(x - g) < win[side] && (bi < 0 || Math.abs(x - g) < Math.abs(taps[bi] - g))) bi = n; }); if (bi >= 0) { hit++; taps[bi] = -9; } }); return hit; };
         const l = score('L'), rr = score('R');
@@ -243,7 +245,7 @@
           if (seg === 3 && w === 0) tone(t, 'sine', 900, .22, .06);
           if (seg < 3 ? (db ? S.buzz !== 'off' : onClick && S.buzz === 'all') : (w === 0 && S.buzz !== 'off')) buzz(t, db ? 30 : 15);
         }
-        if (w === 15) { const last = c.targets[c.targets.length - 1]; at(last + .9 * c.p, () => this.judge(c)); }
+        if (w === 15) { const last = c.targets[c.targets.length - 1]; at(last + .9 * c.p + 2 * lag(), () => this.judge(c)); }
         return h;
       },
       judge(c) {
@@ -257,6 +259,154 @@
         if (c.seg === 3 && errs.length >= 4) { const last = ms(errs[errs.length - 1]), first = ms(errs[0]); line += Math.abs(last - first) < 25 ? ' · steady' : last > first ? ' · you slowed down' : ' · you sped up'; }
         this.lines.push(line); say(null, null, this.lines.join('\n'));
         if (c.seg === 3 && perfect) celebrate();
+      }
+    };
+  }
+
+  /* ---------- triplet games ---------- */
+  // match taps to targets (each tap counts once); errs[i] is the timing error of target i, or null if it was missed
+  function match(g, targets, win, pad) {
+    const errs = []; let hit = 0;
+    const pd = pad || win * 2, taps = g.taps.filter(x => x > targets[0] - pd && x < targets[targets.length - 1] + pd);
+    targets.forEach((tg, i) => { let best = null, bt = null;
+      taps.forEach(x => { if (g.used.has(x)) return; const e = x - tg; if (Math.abs(e) < win && (best === null || Math.abs(e) < Math.abs(best))) { best = e; bt = x; } });
+      if (bt !== null) { g.used.add(bt); errs[i] = best; hit++; } else errs[i] = null; });
+    const extraTaps = taps.filter(x => !g.used.has(x)), extra = extraTaps.length;
+    g.taps = g.taps.filter(x => x > targets[targets.length - 1] - win);
+    return { hit, errs, extra, extraTaps };
+  }
+  const voice = t => tone(t, 'sine', 1100, .2, .04);   // the soft notes between the clicks
+
+  // 1. Triplet vanish: click + three soft notes per beat, then the soft notes go (click stays), then everything goes
+  function gameTVanish() {
+    const spb = 60 / S.bpm, u = spb / 3;
+    const BL = [['Listen', 'The click and three notes in every beat. Let them settle in your body'],
+      ['Click stays', 'The soft notes are gone. Tap all three in every beat: 1 2 3, 1 2 3…'],
+      ['Listen', 'The click and three notes in every beat'],
+      ['Silent', 'Only a soft tick on beat 1. Keep the triplets going in your head']];
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
+      step(t) {
+        const i = this.i++, beat = Math.floor(i / 3), sub = i % 3, blk = Math.floor(beat / 8) % 4, bp = beat % 4;
+        if (i % 24 === 0) { this.cur = { blk, targets: [], slots: [] }; at(t, () => say(BL[blk][0], BL[blk][1], null)); if (blk === 0) this.lines = []; }
+        const c = this.cur;
+        if (blk === 0 || blk === 2) { if (sub === 0) { click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15); } else voice(t); }
+        else {
+          c.targets.push(t); c.slots.push({ t, on: true, k: sub, beat: beat % 8 });
+          if (blk === 1 && sub === 0) { click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15); }
+          if (blk === 3 && i % 24 === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); }
+        }
+        if (i % 24 === 23 && c.targets.length) { const last = c.targets[c.targets.length - 1]; at(last + .9 * u + 2 * lag(), () => this.judge(c)); }
+        return u;
+      },
+      judge(c) {
+        const r = match(this, c.targets, u * .4, u * 1.5), n = c.targets.length, perfect = r.hit === n && !r.extra;
+        let line = `${c.blk === 1 ? 'Click stays' : 'Silent'}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`;
+        const pos = [0, 1, 2].map(k => { const e = r.errs.filter((x, i) => i % 3 === k && x != null); return e.length >= 2 ? ms(mean(e)) : null; });
+        if (pos.every(x => x != null)) { const worst = pos.reduce((a, x, k) => Math.abs(x) > Math.abs(pos[a]) ? k : a, 0);
+          line += Math.abs(pos[worst]) < 25 ? ' · even' : ` · note ${worst + 1} was ${Math.abs(pos[worst])} ms ${pos[worst] > 0 ? 'late' : 'early'}`; }
+        this.lines.push(line); say(null, null, this.lines.join('\n'));
+        c.slots.forEach((sl, i) => { sl.e = r.errs[i]; });
+        setViz({ game: 'tvanish', head: 'Triplet vanish · ' + (c.blk === 1 ? 'the click stays' : 'silent'), u, slots: c.slots, extras: r.extraTaps });
+        if (c.blk === 3 && perfect) celebrate();
+      }
+    };
+  }
+
+  // 3. Triplet pattern echo: hear a one-beat pattern on the three triplet notes, then tap it back
+  // 20 levels. 1-3: one-beat patterns (hand-picked). 4-8: two-beat patterns. 9-20: one pattern across all four beats, built to fit the level's rules
+  const TPAT = [[[1, 1, 1], [1, 0, 0], [1, 1, 0]], [[1, 0, 1], [0, 1, 1], [1, 1, 0]], [[0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]]];
+  // L = slots (3 per beat), lo..hi = number of notes, anchor = starts on a note, maxDown = most notes allowed on the first triplet note of a beat, minDown = fewest
+  const TLV = [null, null, null,
+    { L: 6, lo: 2, hi: 3, anchor: 1 }, { L: 6, lo: 3, hi: 4, anchor: 1 }, { L: 6, lo: 3, hi: 4 }, { L: 6, lo: 2, hi: 3, maxDown: 1 }, { L: 6, lo: 3, hi: 5, maxDown: 1 },
+    { L: 12, lo: 4, hi: 6, anchor: 1, minDown: 2 }, { L: 12, lo: 5, hi: 7, anchor: 1, minDown: 2 }, { L: 12, lo: 4, hi: 6, anchor: 1, minDown: 1 }, { L: 12, lo: 5, hi: 7, minDown: 1 },
+    { L: 12, lo: 4, hi: 6, maxDown: 2 }, { L: 12, lo: 6, hi: 8, maxDown: 2 }, { L: 12, lo: 5, hi: 7, maxDown: 1 }, { L: 12, lo: 6, hi: 8, maxDown: 1 },
+    { L: 12, lo: 4, hi: 6, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 1 }, { L: 12, lo: 8, hi: 10, maxDown: 1 }];
+  const NLV = TLV.length;
+  function tpat(lvl, last) {
+    if (lvl < 3) { const lst = TPAT[lvl]; let p; do { p = rnd(lst); } while (lst.length > 1 && patTxt(p) === last); return p; }
+    const c = TLV[lvl]; let p;
+    for (let n = 0; n < 400; n++) {
+      p = Array.from({ length: c.L }, () => 0); const k = c.lo + Math.floor(Math.random() * (c.hi - c.lo + 1));
+      for (let m = 0; m < k;) { const x = Math.floor(Math.random() * c.L); if (!p[x]) { p[x] = 1; m++; } }
+      const dn = p.filter((v, x) => v && x % 3 === 0).length;
+      if (c.anchor && !p[0]) continue;
+      if (c.maxDown != null && dn > c.maxDown) continue;
+      if (c.minDown != null && dn < c.minDown) continue;
+      if (c.L > 3 && p.slice(0, 3).join() === p.slice(3, 6).join() && (c.L === 6 || p.slice(0, 6).join() === p.slice(6).join())) continue;   // no pattern that is just a smaller one repeated
+      if (c.L === 12 && p.slice(0, 6).join() === p.slice(6).join()) continue;
+      if (patTxt(p) === last) continue;
+      return p;
+    }
+    return p;
+  }
+  const patTxt = p => p.map((x, k) => x ? k % 3 + 1 : '_').reduce((a, c, k) => a + (k && k % 3 === 0 ? '  ·  ' : k ? ' ' : '') + c, '');
+  function gameTEcho() {
+    const spb = 60 / S.bpm, u = spb / 3;
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lvl: Math.min(S.tl || 0, NLV - 1), good: 0, last: '', done: 0, perf: 0,
+      step(t) {
+        const i = this.i++, rs = i % 30, beat = Math.floor(rs / 3), sub = rs % 3;
+        if (rs === 0) {
+          const p = tpat(this.lvl, this.last); this.last = patTxt(p); this.pat = p; this.targets = []; this.slots = [];
+          at(t, () => say('Listen', 'The pattern plays through, then you play it back. Don\'t tap yet', null));
+          at(t + 12 * u, () => say('Your turn', 'Tap the same pattern back, over the next four beats', null));
+          at(t + 24 * u, () => say(null, 'Breathe. A new pattern is coming', null));
+        }
+        if (sub === 0) { const a = beat === 0 || beat === 4; click(t, a); if (a ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, a ? 30 : 15); }
+        if (rs === 12) cue(t);
+        const pi = rs % this.pat.length, on = !!this.pat[pi];
+        if (beat < 4) { if (on) wood(t); }
+        else if (beat < 8) { this.slots.push({ t, on, k: sub, beat: beat - 4 }); if (on) this.targets.push(t); }
+        if (rs === 23) { const tg = this.targets, p = this.pat, lvl = this.lvl, sl = this.slots;
+          if (tg.length) at(t + .9 * u + 2 * lag(), () => this.judge(tg, p, lvl, sl)); }
+        return u;
+      },
+      judge(tg, p, lvl, sl) {
+        const r = match(this, tg, u * .4, u * 1.5), perfect = r.hit === tg.length && !r.extra;
+        let q = 0; sl.forEach(x => { if (x.on) x.e = r.errs[q++]; });
+        setViz({ game: 'techo', head: 'Triplet echo · ' + patTxt(p), u, slots: sl, extras: r.extraTaps });
+        this.done++; if (perfect) { this.perf++; this.good++; } else this.good = 0;
+        let up = '';
+        if (this.good >= 2 && this.lvl < NLV - 1) { this.lvl++; this.good = 0; S.tl = this.lvl; save(); up = '\nLevel up: harder patterns next'; }
+        const miss = tg.length - r.hit;
+        say(null, null, `${patTxt(p)}  ${perfect ? '✨' : ''}\n${r.hit} of ${tg.length}${r.extra ? ` · ${r.extra} extra` : ''}${miss && !r.extra ? ' · some notes missed' : ''} · level ${lvl + 1}/${NLV}${up}`);
+        if (perfect && this.perf % 3 === 0) celebrate();
+      }
+    };
+  }
+
+  // 4. Swap on cue: straight 8ths and triplets over the click. The cue (a low knock on beat 1) means: switch to the other grid
+  function gameTSwap() {
+    const spb = 60 / S.bpm, h = spb / 6;
+    const GN = { e: 'straight 8ths', t: 'triplets' };
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
+      step(t) {
+        const i = this.i++, cs = i % 96, beat = Math.floor(cs / 6), st = cs % 6, bar = Math.floor(beat / 4), bp = beat % 4;
+        if (cs === 0) { this.X = Math.random() < .5 ? 'e' : 't'; this.cyc = []; }
+        const X = this.X, Y = X === 'e' ? 't' : 'e', g = bar === 2 ? Y : X;
+        const on = g === 't' ? (st === 0 || st === 2 || st === 4) : (st === 0 || st === 3);
+        if (bp === 0 && st === 0) {
+          this.bar = { bar, g, targets: [], lines: this.cyc, slots: [] };
+          const msgs = [['Listen', `${GN[X]}: hear it`], ['Keep going', `Same grid, now the voice is gone`], ['Switch!', 'The knock means: the other grid'], ['Switch back!', 'The knock again: the other grid']];
+          at(t, () => say(msgs[bar][0], msgs[bar][1], null));
+          if (bar >= 2) wood(t);
+        }
+        if (st === 0) { click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15); }
+        if (bar === 0 && on && st !== 0) voice(t);
+        if (bar > 0 && on) { this.bar.targets.push(t); this.bar.slots.push({ t, on: true, k: g === 't' ? st / 2 : (st === 0 ? 0 : 1), beat: bp }); }
+        if (bp === 3 && st === 5 && bar > 0) { const b = this.bar, last = b.targets[b.targets.length - 1]; at(last + .9 * (spb / (b.g === 't' ? 3 : 2)) + 2 * lag(), () => this.judge(b)); }
+        return h;
+      },
+      judge(b) {
+        const p = spb / (b.g === 't' ? 3 : 2), r = match(this, b.targets, p * .4, p * 1.5), n = b.targets.length, perfect = r.hit === n && !r.extra;
+        const lab = ['', 'Same grid', 'Switch', 'Switch back'][b.bar];
+        b.slots.forEach((sl, i) => { sl.e = r.errs[i]; });
+        setViz({ game: 'tswap', head: `Swap grid · ${lab.toLowerCase()} · ${GN[b.g]}`, u: p, slots: b.slots, extras: r.extraTaps });
+        b.lines.push(`${lab} · ${GN[b.g]}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`);
+        say(null, null, b.lines.join('\n'));
+        if (b.bar === 3 && b.lines.length === 3 && b.lines.every(l => l.includes('✨'))) celebrate();
       }
     };
   }
@@ -306,7 +456,43 @@
     });
     $('#nVTxt').innerHTML = '● the 2 · ◆ the 3 · × missed<br><span style="color:#7fc29a">green</span> on the beat (within 30 ms) · <span style="color:#6f9fd8">blue</span> early, fast · <span style="color:#e0715a">orange</span> late, slow<br><br>' + lines.join('<br>') + '<br><br>Above the line = late (slow). Below = early (fast).';
   }
-  function openViz() { if (!LASTR) return; $('#nViewer').hidden = false; drawRound(LASTR); }
+  const VIZ = ['poly', 'tvanish', 'techo', 'tswap'];
+  function setViz(d) { d.kind = 'grid'; d.t0 = d.slots[0].t; d.t1 = d.slots[d.slots.length - 1].t; LASTR = d; $('#nVizBtn').hidden = false; }
+  // a grid round: the slots you should have hit (rings), where your taps landed (dots), and the timing error of each in ms
+  function drawGrid(d) {
+    $('#nVHead').textContent = d.head;
+    const W = Math.max(280, Math.min(560, $('#nViewer').clientWidth - 24)), pl = 40, pr = 10, iw = W - pl - pr;
+    const ex = d.extras || [], ta = Math.min(d.t0 - d.u * .6, ...ex.map(t => t - d.u * .2)), tb = Math.max(d.t1 + d.u * .6, ...ex.map(t => t + d.u * .2)), X = t => pl + (t - ta) / (tb - ta) * iw;
+    const on = d.slots.filter(x => x.on), errs = on.filter(x => x.e != null).map(x => x.e * 1000);
+    const Y = Math.max(60, Math.ceil(Math.max(0, ...errs.map(Math.abs)) / 20) * 20);
+    const H1 = 84, ch0 = H1 + 22, ch = 140, H = ch0 + ch + 30, Yy = e => ch0 + ch / 2 - e / Y * (ch / 2);
+    const hue = e => Math.abs(e) < 30 ? '#7fc29a' : e < 0 ? '#6f9fd8' : '#e0715a';
+    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+    d.slots.forEach(x => { if (x.k === 0) g += `<line x1="${X(x.t)}" x2="${X(x.t)}" y1="6" y2="${ch0 + ch}" stroke="#2b2113"/><text x="${X(x.t)}" y="${H1 - 2}" text-anchor="middle" font-size="10" fill="#6f5830">${x.beat + 1}</text>`; });
+    g += `<text x="6" y="30" font-size="10" fill="#6f5830">should</text><text x="6" y="64" font-size="10" fill="#6f5830">you</text>`;
+    d.slots.forEach(x => { g += x.on ? `<circle cx="${X(x.t)}" cy="30" r="7" fill="none" stroke="#b58f4a" stroke-width="2"/>` : `<circle cx="${X(x.t)}" cy="30" r="2" fill="#4a3920"/>`; });
+    on.forEach(x => { if (x.e == null) return; const px = X(x.t + x.e); g += `<line x1="${X(x.t)}" y1="37" x2="${px}" y2="58" stroke="#6f5830" stroke-opacity=".5"/><circle cx="${px}" cy="62" r="5" fill="${hue(x.e * 1000)}"/>`; });
+    (d.extras || []).forEach(t => { g += `<text x="${X(t)}" y="66" text-anchor="middle" font-size="14" fill="#8a6d3b">×</text>`; });
+    g += `<rect x="${pl}" y="${Yy(30)}" width="${iw}" height="${Yy(-30) - Yy(30)}" fill="#1a1409"/>`;
+    [Y, 0, -Y].forEach(v => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Yy(v)}" y2="${Yy(v)}" stroke="${v ? '#2b2113' : '#4a3920'}"/><text x="${pl - 5}" y="${Yy(v) + 4}" text-anchor="end" font-size="10" fill="#6f5830">${v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</text>`; });
+    g += `<text x="6" y="${ch0 + 10}" font-size="10" fill="#6f5830">slow</text><text x="6" y="${ch0 + ch - 4}" font-size="10" fill="#6f5830">fast</text>`;
+    g += `<polyline points="${on.filter(x => x.e != null).map(x => X(x.t) + ',' + Yy(x.e * 1000)).join(' ')}" fill="none" stroke="#6f5830" stroke-opacity=".4"/>`;
+    on.forEach(x => { g += x.e != null ? `<circle cx="${X(x.t)}" cy="${Yy(x.e * 1000)}" r="4.5" fill="${hue(x.e * 1000)}"/>` : `<text x="${X(x.t)}" y="${ch0 + ch + 16}" text-anchor="middle" font-size="13" fill="#8a6d3b">×</text>`; });
+    g += `</svg>`;
+    $('#nVChart').innerHTML = g;
+    const lines = [];
+    if (errs.length) {
+      const m = mean(errs); lines.push(`<b>Overall:</b> ${errs.length} of ${on.length} caught · ${sg(Math.round(m))} (${feel(m)})`);
+      const ks = [...new Set(on.map(x => x.k))].sort(), per = ks.map(k => { const v = on.filter(x => x.k === k && x.e != null).map(x => x.e * 1000); return v.length ? `${['1st', '2nd', '3rd'][k]} ${sg(Math.round(mean(v)))}` : null; }).filter(Boolean);
+      if (per.length > 1) lines.push(`<b>Note by note:</b> ${per.join(' · ')}`);
+      const bs = [...new Set(on.map(x => x.beat))].sort((a, b) => a - b), pb = bs.map(b => { const v = on.filter(x => x.beat === b && x.e != null).map(x => x.e * 1000); return v.length ? sg(Math.round(mean(v))).replace(' ms', '') : '–'; });
+      if (bs.length > 1) lines.push(`<b>Beat by beat:</b> ${pb.join(' · ')} ms`);
+      if (errs.length >= 6) { const h = Math.floor(errs.length / 2), dd = mean(errs.slice(h)) - mean(errs.slice(0, h)); lines.push(Math.abs(dd) < 25 ? 'Steady from start to end.' : dd > 0 ? 'You were slowing down towards the end.' : 'You were speeding up towards the end.'); }
+    } else lines.push('No notes caught that round.');
+    if ((d.extras || []).length) lines.push(`${d.extras.length} extra tap${d.extras.length > 1 ? 's' : ''} (×) that were not on a note you should play.`);
+    $('#nVTxt').innerHTML = 'Rings: where the notes should land · dots: where your taps landed · × extra or missed<br><span style="color:#7fc29a">green</span> on time (within 30 ms) · <span style="color:#6f9fd8">blue</span> early · <span style="color:#e0715a">orange</span> late<br><br>' + lines.join('<br>') + '<br><br>Chart: above the line = late (slow), below = early (fast).';
+  }
+  function openViz() { if (!LASTR) return; $('#nViewer').hidden = false; (LASTR.kind === 'grid' ? drawGrid : drawRound)(LASTR); }
 
   function polyLabels(sw) {
     const L = $('#nPadL'), Rr = $('#nPadR');
@@ -316,7 +502,7 @@
   }
 
   /* ---------- engine ---------- */
-  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, demo: () => gamePoly(true) };
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, tvanish: gameTVanish, techo: gameTEcho, tswap: gameTSwap, demo: () => gamePoly(true) };
   function pump() {
     if (!R) return;
     while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
@@ -325,7 +511,7 @@
     }
   }
   function begin(g) {
-    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound; polyLabels(false);
+    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound; if ((g || S.game) === 'poly' || g === 'demo') polyLabels(false); else paint();
     timer = setInterval(pump, 25); pump();
     $('#nGo').textContent = 'Stop';
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
@@ -342,6 +528,9 @@
     vanish: ['Vanishing beat', 'The click plays, then goes silent. Keep tapping every beat, and see how far you drift'],
     guess: ['Tempo guess', 'It plays 8 beats. Then you tap the same tempo with no click'],
     poly: ['3 against 2', 'Left thumb taps 2 evenly, right thumb taps 3 evenly. Both land together on beat 1'],
+    tvanish: ['Triplet vanish', 'Click plus three soft notes per beat. First the notes vanish, then the click too. Keep tapping all three'],
+    techo: ['Triplet echo', 'A one-beat pattern on the three triplet notes plays four times. Then you tap it back four times'],
+    tswap: ['Swap grid', 'Straight 8ths and triplets. When the knock sounds on beat 1, switch to the other grid'],
     double: ['Double time', 'The click stays put. You feel twice as fast: normal, then double with every tick, then half the ticks, then silent']
   };
 
@@ -351,8 +540,8 @@
     const heard = ctx.currentTime - Math.max(0, performance.now() - ev.timeStamp) / 1000;
     const t = heard - lag();
     if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo) (lg === 'R' ? padR : padL)(ctx.currentTime); }
-    else if (S.game === 'vanish' || S.game === 'double') R.taps.push(t);
-    else if (R.onTap) R.onTap(t);
+    else if (S.game === 'vanish' || S.game === 'double' || S.game === 'tvanish' || S.game === 'techo' || S.game === 'tswap') R.taps.push(t);
+    else if (R.onTap) R.onTap(t, side);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
   }
   $('#nPadL').addEventListener('pointerdown', e => { e.preventDefault(); tap(e, 'L'); });
@@ -384,7 +573,7 @@
     $('#nBars').style.display = S.game === 'vanish' ? '' : 'none';
     $('#nPadR').style.display = S.game === 'poly' ? '' : 'none';
     $('#nShow').style.display = S.game === 'poly' ? '' : 'none';
-    $('#nVizBtn').style.display = S.game === 'poly' ? '' : 'none';
+    $('#nVizBtn').style.display = VIZ.includes(S.game) ? '' : 'none'; $('#nVizBtn').hidden = !(LASTR && LASTR.game === S.game);
     $('#nPadL').textContent = S.game === 'poly' ? 'Left · 2' : 'Tap';
     $('#nPadR').textContent = 'Right · 3';
     ['#nPadL', '#nPadR'].forEach(q => { $(q).style.borderColor = ''; $(q).style.fontSize = ''; });
@@ -412,5 +601,5 @@
   }
   function close() { $('#nViewer').hidden = true; stop(); $('#night').hidden = true; $('#nightBtn').setAttribute('aria-pressed', 'false'); }
   $('#nightBtn').onclick = open; $('#nX').onclick = close;
-  window.NightMode = { open, close, showRound: d => { LASTR = d; $('#nVizBtn').hidden = false; openViz(); } };
+  window.NightMode = { open, close, showRound: d => { d.game = 'poly'; LASTR = d; $('#nVizBtn').hidden = false; openViz(); } };
 })();

@@ -315,12 +315,14 @@
   <details open class="m-sg" id="sgPanel">
     <summary><span>Sing chord tones</span></summary>
     <div class="body">
-      <div class="grp">Level · stay on one until it's boring</div>
+      <div class="grp">Chord tone · one at a time</div>
       <div class="toggles" id="sgLevels"></div>
+      <div class="grp">Patterns</div>
+      <div class="toggles" id="sgPats"></div>
       <div class="how" id="sgHow" style="font-size:12.5px"></div>
       <div class="grp">Chord name</div>
       <div class="toggles" id="sgNameT"></div>
-      <div class="how" style="font-size:12.5px">A random chord in a random key plays. Silent gap: sing the notes. Then the chord plays again with the notes, so you can check. Hum the first note in your head before you sing it.</div>
+      <div class="how" style="font-size:12.5px">First you hear only the chord. Silent gap: hum the note in your head, then sing it. Then the chord plays again with the note, so you can check.</div>
     </div>
   </details>
 
@@ -2249,45 +2251,49 @@ favUI();
 <script>
 (function(){
   const $s=id=>document.getElementById(id);
-  const S={level:1,name:false};
-  try{ Object.assign(S,JSON.parse(localStorage.getItem("thb.sg")||"{}")); }catch(e){}
+  const S={pick:"root",name:false};
+  try{ const o=JSON.parse(localStorage.getItem("thb.sg")||"{}"); if(o.pick) S.pick=o.pick; if(o.name!==undefined) S.name=!!o.name; }catch(e){}
   const keep=()=>{ try{ localStorage.setItem("thb.sg",JSON.stringify(S)); }catch(e){} };
-  const LV=[
-    {n:"1 · Root",how:"Find the root of the chord and sing it. Nothing else. Stay here until you land it every time.",tones:"root"},
-    {n:"2 · Root, 5th",how:"The root, then the 5th above it. The 5th is the most stable note after the root.",tones:"root and 5th"},
-    {n:"3 · 1 3 5",how:"Up the triad from the root. Major and minor chords: the 3rd is the one that changes.",tones:"1, 3, 5"},
-    {n:"4 · 5 1 3",how:"Start on the 5th (below the root), then the root, then the 3rd. The same notes, new starting point.",tones:"5, 1, 3"},
-    {n:"5 · 7th chords",how:"Up a seventh chord from the root: 1, 3, 5, 7. Major 7, minor 7, dominant 7 and half-diminished.",tones:"1, 3, 5, 7"}
-  ];
+  // one at a time: a single chord tone, or one of the patterns
+  const TONES=[["root","Root","the root","Find the root of the chord and sing it. Nothing else."],
+    ["3","3rd","the 3rd","The 3rd decides major or minor: listen for the colour, then sing it."],
+    ["5","5th","the 5th","The 5th sits a fifth above the root and is the most stable note after it."],
+    ["7","7th","the 7th","The 7th only exists on seventh chords, so these are all seventh chords."]];
+  const PATS=[["p135","1 3 5","1, 3, 5","Up the triad from the root."],["p513","5 1 3","5, 1, 3","Start on the 5th (below the root), then the root, then the 3rd."],["p1357","1 3 5 7","1, 3, 5, 7","Up a seventh chord from the root."]];
+  const ALL=TONES.concat(PATS), info=id=>ALL.find(x=>x[0]===id)||ALL[0];
   const NAMES=["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const Q={M:{suf:"",ch:[-12,0,4,7],third:4,sev:null},m:{suf:"m",ch:[-12,0,3,7],third:3,sev:null},
     maj7:{suf:"Δ7",ch:[-12,4,7,11],third:4,sev:11},min7:{suf:"m7",ch:[-12,3,7,10],third:3,sev:10},dom7:{suf:"7",ch:[-12,4,7,10],third:4,sev:10},hd:{suf:"ø",ch:[-12,3,6,10],third:3,fifth:6,sev:10}};
-  const lineOf=(lvl,q)=>{ const f=q.fifth||7;
-    return lvl===1?[0]:lvl===2?[0,f]:lvl===3?[0,q.third,f]:lvl===4?[f-12,0,q.third]:[0,q.third,f,q.sev]; };
-  const POOL=lvl=>lvl===5?["maj7","min7","dom7","hd"]:["M","m"];
+  const lineOf=(id,q)=>{ const f=q.fifth||7;
+    return id==="root"?[0]:id==="3"?[q.third]:id==="5"?[f]:id==="7"?[q.sev]:id==="p135"?[0,q.third,f]:id==="p513"?[f-12,0,q.third]:[0,q.third,f,q.sev]; };
+  const POOL=id=>(id==="7"||id==="p1357")?["maj7","min7","dom7","hd"]:["M","m"];
   let lastRoot=-1;
   window.refillSG=function(){
     cycle++;
-    const lvl=S.level, L=LV[lvl-1];
+    const I=info(S.pick), tones=I[2];
     let root; do{ root=Math.floor(Math.random()*12); }while(root===lastRoot); lastRoot=root;
-    const pool=POOL(lvl), qk=pool[Math.floor(Math.random()*pool.length)], q=Q[qk];
-    const line=lineOf(lvl,q), nm=NAMES[root]+q.suf, where=`Round ${cycle} · level ${lvl}`;
+    const pool=POOL(S.pick), qk=pool[Math.floor(Math.random()*pool.length)], q=Q[qk];
+    const line=lineOf(S.pick,q), nm=NAMES[root]+q.suf, where=`Round ${cycle} · ${I[1]}`;
     const hide=!S.name;
+    // 1: only the chord. 2: your turn, sing it. 3: the chord again with the note, to check.
     queue.push({kind:"away",key:root,triName:hide?"?":nm,hideAll:hide,line:[],noLine:true,tight:true,chordNotes:q.ch,chordBeats:3,cycle,
-      desc:`Sing: ${L.tones}`,where});
+      desc:`Sing ${tones}`,where});
     queue.push({kind:"away",key:root,triName:hide?"?":nm,hideAll:hide,line:[],noLine:true,wait:line.length+3,cycle,
-      youText:`Your turn: sing ${L.tones}`,desc:`Your turn: sing ${L.tones}`,where});
+      youText:`Your turn: sing ${tones}`,desc:`Your turn: sing ${tones}`,where});
     queue.push({kind:"away",key:root,triName:nm,line:line.map(x=>({s:x})),chordNotes:q.ch,chordBeats:2,cycle,
-      desc:`${nm}: ${L.tones}`,where:where+" · check"});
+      desc:`${nm}: ${tones}`,where:where+" · check"});
     queue.push({kind:"away",key:root,triName:nm,hideAll:false,line:[],noLine:true,wait:2,cycle,
-      youText:`Sing it once more with the notes`,desc:`${nm}: ${L.tones}`,where:where+" · check"});
+      youText:`Sing it once more with the note${line.length>1?"s":""}`,desc:`${nm}: ${tones}`,where:where+" · check"});
   };
   function ui(){
-    $s("sgLevels").innerHTML=LV.map((l,i)=>`<span class="tg${S.level===i+1?" on":""}" data-l="${i+1}">${l.n}</span>`).join("");
-    $s("sgHow").textContent=LV[S.level-1].how;
+    const chip=x=>`<span class="tg${S.pick===x[0]?" on":""}" data-l="${x[0]}">${x[1]}</span>`;
+    $s("sgLevels").innerHTML=TONES.map(chip).join("");
+    $s("sgPats").innerHTML=PATS.map(chip).join("");
+    $s("sgHow").textContent=info(S.pick)[3];
     $s("sgNameT").innerHTML=`<span class="tg${S.name?" on":""}" data-n="1">${S.name?"Name shown":"Name hidden"}</span>`;
   }
-  $s("sgLevels").onclick=e=>{ const b=e.target.closest("[data-l]"); if(!b) return; S.level=+b.dataset.l; keep(); ui(); window.dispatchEvent(new CustomEvent("thb:mode")); };
+  const pickIt=e=>{ const b=e.target.closest("[data-l]"); if(!b) return; S.pick=b.dataset.l; keep(); ui(); window.dispatchEvent(new CustomEvent("thb:mode")); };
+  $s("sgLevels").onclick=pickIt; $s("sgPats").onclick=pickIt;
   $s("sgNameT").onclick=()=>{ S.name=!S.name; keep(); ui(); window.dispatchEvent(new CustomEvent("thb:mode")); };
   ui();
 })();
