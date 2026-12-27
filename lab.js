@@ -32,6 +32,7 @@
     ]},
     { group: 'Triads', items: [
       ['triad-glow.html', '✨ Home Glow: bebop licks'],
+      ['bebop-lines.html', '🎺 Bebop Lines: enclosures'],
       ['tune-journey.html', '🪐 Tune Journey (prototype)'],
       ['triads-by-chord.html', 'Triads by Chord'],
       ['stitt-licks.html', 'Stitt Lick Triads'],
