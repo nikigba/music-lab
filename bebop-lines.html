@@ -38,7 +38,7 @@ select{background:#2b231c;color:var(--ink);border:1px solid var(--line);border-r
   <div class="legend"><b style="background:var(--gold)"></b>chord tone <b style="background:#241c16;border:2px solid var(--hot);width:7px;height:7px"></b>tension <b style="background:var(--hot);opacity:.4;width:16px"></b>enclosure / approach · tap any note to hear it</div>
 </div>
 <div class="card">
-  <div class="row"><button class="b main" id="play">▶ Play</button><button class="b" id="loop">Loop</button><button class="b" id="try">Try it first</button><button class="b" id="slow">🐢 Half</button></div>
+  <div class="row"><button class="b main" id="play">▶ Play</button><button class="b" id="loop">Loop</button><button class="b" id="try">Try it first</button><button class="b" id="glow">✨ Home Glow</button><button class="b" id="slow">🐢 Half</button></div>
   <div class="row"><button class="b" id="hide">Hide numbers</button><button class="b on" id="acc">Accents</button></div>
   <div class="row"><label>Tempo</label><input type="range" id="tempo" min="50" max="240" value="100"><span class="v" id="tempoV">100</span></div>
   <div class="row"><label>Swing</label><input type="range" id="swing" min="0" max="100" value="55"><span class="v" id="swingV">55%</span></div>
@@ -58,9 +58,10 @@ const CDEG=["1","b9","9","b3","3","11","#11","5","b13","13","b7","7"];
 const FAM={dom:{n:"Dominant 7",sym:"⁷",iv:[0,4,7,10]},min:{n:"Minor 7",sym:"m⁷",iv:[0,3,7,10]},maj:{n:"Major 7",sym:"Δ",iv:[0,4,7,11]},hdim:{n:"Half-dim",sym:"ø",iv:[0,3,6,10]}};
 const $=id=>document.getElementById(id);
 const REAL={dom:[],min:[],maj:[],hdim:[]}; LINES.forEach(l=>REAL[l.f].push(l)); for(const f in REAL) REAL[f].sort((a,b)=>b.sc-a.sc);
+const TOPS={"dom":[{"f":"dom","vk":"app","n":[1,3,1,0,-2],"tg":3,"core":null,"c":2,"s":"Pent-Up House · Clifford Brown b70","top":"Half step from above into the root","cnt":13,"tot":57},{"f":"dom","vk":"app","n":[7,5,4,7],"tg":2,"core":null,"c":2,"s":"Cherokee · Parker b78","top":"Half step from above into the 3rd","cnt":11,"tot":57},{"f":"dom","vk":"app","n":[10,9,10,11],"tg":2,"core":null,"c":1,"s":"Cherokee · Parker b119","top":"Half step from below into the ♭7th","cnt":8,"tot":57},{"f":"dom","vk":"app","n":[9,8,7,6],"tg":2,"core":null,"c":2,"s":"Pent-Up House · Clifford Brown b42","top":"Half step from above into the 5th","cnt":5,"tot":57},{"f":"dom","vk":"app","n":[1,0,-1,-2],"tg":3,"core":null,"c":1,"s":"Cherokee · Parker b12","top":"Half step from above into the ♭7th","cnt":5,"tot":57},{"f":"dom","vk":"app","n":[10,2,3,4,9],"tg":3,"core":null,"c":2,"s":"Cherokee · Parker b20","top":"Half step from below into the 3rd","cnt":4,"tot":57}],"maj":[{"f":"maj","vk":"app","n":[7,5,4,2],"tg":2,"core":null,"c":3,"s":"Cherokee · Parker b82","top":"Half step from above into the 3rd","cnt":11,"tot":45},{"f":"maj","vk":"app","n":[4,5,6,7,8],"tg":3,"core":null,"c":1,"s":"Cherokee · Parker b130","top":"Half step from below into the 5th","cnt":7,"tot":45},{"f":"maj","vk":"app","n":[7,3,4,7],"tg":2,"core":null,"c":1,"s":"Pent-Up House · Clifford Brown b7","top":"Half step from below into the 3rd","cnt":7,"tot":45},{"f":"maj","vk":"app","n":[7,9,10,9],"tg":3,"core":null,"c":1,"s":"Pent-Up House · Clifford Brown b24","top":"Half step from above into the 13th","cnt":5,"tot":45},{"f":"maj","vk":"app","n":[11,14,13,12,11],"tg":3,"core":null,"c":2,"s":"Cherokee · Parker b25","top":"Half step from above into the root","cnt":3,"tot":45},{"f":"maj","vk":"run","n":[7,11,12,13,14,11],"tg":5,"core":[1,4],"c":2,"s":"Cherokee · Parker b167","top":"Chromatic run up, 4 notes","cnt":3,"tot":45}],"min":[{"f":"min","vk":"app","n":[11,12,14,15,17],"tg":3,"core":null,"c":1,"s":"Pent-Up House · Clifford Brown b53","top":"Half step from below into the ♭3rd","cnt":9,"tot":26},{"f":"min","vk":"app","n":[9,5,6,7,3],"tg":3,"core":null,"c":2,"s":"Cherokee · Parker b51","top":"Half step from below into the 5th","cnt":5,"tot":26},{"f":"min","vk":"app","n":[5,4,3,2],"tg":2,"core":null,"c":1,"s":"Cherokee · Parker b45","top":"Half step from above into the ♭3rd","cnt":3,"tot":26},{"f":"min","vk":"app","n":[1,-1,0,-2],"tg":2,"core":null,"c":1,"s":"Sandu · Clifford Brown b10","top":"Half step from below into the root","cnt":3,"tot":26},{"f":"min","vk":"app","n":[0,2,1,0,-2],"tg":3,"core":null,"c":1,"s":"Cherokee · Parker b67","top":"Half step from above into the root","cnt":2,"tot":26},{"f":"min","vk":"app","n":[0,7,8,7,5],"tg":3,"core":null,"c":1,"s":"Cherokee · Parker b77","top":"Half step from above into the 5th","cnt":2,"tot":26}]}; for(const f of ["dom","min","maj","hdim"]){ TOPS[f]=TOPS[f]||[]; TOPS[f].forEach(v=>{v.off=v.tg%2;}); }
 const VOCS={dom:{app:[],run:[]},min:{app:[],run:[]},maj:{app:[],run:[]},hdim:{app:[],run:[]}};
 VOC.forEach(v=>{ v.off=v.tg%2; VOCS[v.f][v.vk].push(v); }); for(const f in VOCS) for(const k in VOCS[f]) VOCS[f][k].sort((a,b)=>b.c-a.c);
-const st=Object.assign({f:"dom",src:"real",vk:"app",vi:0,i:0,key:0,tempo:100,swing:55,hide:false,acc:true,loop:false,tryf:false},(()=>{try{return JSON.parse(localStorage.getItem("lab:bebop")||"{}")}catch(e){return{}}})());
+const st=Object.assign({f:"dom",src:"real",vk:"app",vi:0,ti:0,i:0,key:0,tempo:100,swing:55,hide:false,acc:true,loop:false,tryf:false},(()=>{try{return JSON.parse(localStorage.getItem("lab:bebop")||"{}")}catch(e){return{}}})());
 const save=()=>{try{localStorage.setItem("lab:bebop",JSON.stringify(st))}catch(e){}};
 const isCT=(f,p)=>FAM[f].iv.includes(((p%12)+12)%12);
 // ---- what makes a line: chord tones on the beat, tension between, enclosures and approaches into the chord tones
@@ -99,6 +100,7 @@ function gen(f){
   return null;
 }
 function lineNow(){
+  if(st.src==="top"){ const L=TOPS[st.f]; if(!L.length) return null; st.ti=Math.max(0,Math.min(L.length-1,st.ti)); return L[st.ti]; }
   if(st.src==="voc"){ const L=VOCS[st.f][st.vk]; if(!L.length) return null; st.vi=Math.max(0,Math.min(L.length-1,st.vi)); return L[st.vi]; }
   if(st.src==="real"){ const L=REAL[st.f]; if(!L.length) return null; st.i=Math.max(0,Math.min(L.length-1,st.i)); return L[st.i]; }
   if(GI[st.f]<0){ const g=gen(st.f); if(g){ GEN[st.f].push(g); GI[st.f]=0; } }
@@ -165,6 +167,7 @@ function draw(){
     const cls=st.hide?"hd":(ct?"ct":"nc");
     s+=`<g data-i="${i}" style="cursor:pointer">${dn&&ct&&st.acc&&!st.hide?`<circle class="accent" cx="${x}" cy="${y}" r="${r+4}"/>`:""}<circle class="${cls}" cx="${x}" cy="${y}" r="${r}"/><text class="tx" x="${x}" y="${y}">${st.hide?"?":label}</text></g>`; });
   svg.innerHTML=s;
+  if(l.top){ const tgt=l.n[l.tg]; $("title").innerHTML=`${l.top}<small>${FAM[l.f].n} · in ${l.cnt} of ${l.tot} cells from Parker and Clifford · example: ${l.s} · ${st.ti+1} of ${TOPS[l.f].length}</small>`; return; }
   if(voc){ const tgt=l.n[l.tg], tw=DW[((tgt%12)+12)%12], dirw=l.vk==="app"?(l.n[l.tg-1]<tgt?"from below":"from above"):"";
     const head=l.vk==="app"?`Chromatic approach ${dirw} into the ${tw}`:`Chromatic run ${l.n[l.core[1]]>l.n[l.core[0]]?"up":"down"}, ${l.core[1]-l.core[0]+1} notes`+(an.cf[l.n.length-1]?` · lands on the ${tw}`:"");
     const lst=VOCS[l.f][l.vk]; $("title").innerHTML=`${head}<small>${FAM[l.f].n} · ${l.s}${l.c>1?` · ${l.c} times`:""} · ${st.vi+1} of ${lst.length}</small>`; return; }
@@ -174,17 +177,17 @@ function draw(){
 function renderChips(){
   $("fam").innerHTML=Object.keys(FAM).map(f=>`<span class="chip${f===st.f?" on":""}" data-f="${f}">${FAM[f].n}</span>`).join("");
   const vn=VOCS[st.f].app.length+VOCS[st.f].run.length;
-  $("src").innerHTML=[["real","Real lines"],["gen","Generated"],["voc","Vocabulary"]].map(([k,n])=>`<span class="chip${k===st.src?" on":""}${(k==="real"&&!REAL[st.f].length)||(k==="voc"&&!vn)?" dis":""}" data-s="${k}">${n}${k==="real"?" ("+REAL[st.f].length+")":k==="voc"?" ("+vn+")":""}</span>`).join("");
+  $("src").innerHTML=[["top","Top patterns"],["real","Real lines"],["gen","Generated"],["voc","Vocabulary"]].map(([k,n])=>`<span class="chip${k===st.src?" on":""}${(k==="real"&&!REAL[st.f].length)||(k==="voc"&&!vn)||(k==="top"&&!TOPS[st.f].length)?" dis":""}" data-s="${k}">${n}${k==="real"?" ("+REAL[st.f].length+")":k==="voc"?" ("+vn+")":k==="top"?" ("+TOPS[st.f].length+")":""}</span>`).join("");
   $("vk").style.display=st.src==="voc"?"":"none";
   $("vk").innerHTML=[["app","Chromatic approaches"],["run","Chromatic runs"]].map(([k,n])=>`<span class="chip${k===st.vk?" on":""}${!VOCS[st.f][k].length?" dis":""}" data-k="${k}">${n} (${VOCS[st.f][k].length})</span>`).join("");
   $("dice").style.display=st.src==="gen"?"":"none";
   $("loop").classList.toggle("on",st.loop); $("try").classList.toggle("on",st.tryf); $("acc").classList.toggle("on",st.acc); $("hide").classList.toggle("on",st.hide); $("hide").textContent=st.hide?"Show numbers":"Hide numbers";
   $("tempoV").textContent=st.tempo; $("swingV").textContent=st.swing+"%"; $("tempo").value=st.tempo; $("swing").value=st.swing;
   $("key").innerHTML=NAMES.map((n,i)=>`<option value="${i}"${i===st.key?" selected":""}>${n}</option>`).join("");
-  $("about").textContent=st.src==="voc"?"Vocabulary: short cells taken from Parker's Cherokee and Clifford Brown (Pent-Up House, Sandu). Approaches end on the chord tone, which is lined up on a beat. Runs are four or more notes by semitone, with the note it lands on.":st.src==="real"?"Real lines are 8 straight eighth notes from Parker (Omnibook), the Weimar Jazz Database and our lick library, found by rule: chord tone on at least 3 of the 4 beats, at least one enclosure or two chromatic approaches, and some real tension.":"Generated lines follow the same rule: chord tones on the beat, an enclosure or approach notes in between.";
+  $("about").textContent=st.src==="top"?"Top patterns: the shapes that come back most often in the Vocabulary cells (grouped by which chord tone is approached and from which side). Each one is a real example of that shape. Tap Home Glow to see it against the chord in all 12 keys.":st.src==="voc"?"Vocabulary: short cells taken from Parker's Cherokee and Clifford Brown (Pent-Up House, Sandu). Approaches end on the chord tone, which is lined up on a beat. Runs are four or more notes by semitone, with the note it lands on.":st.src==="real"?"Real lines are 8 straight eighth notes from Parker (Omnibook), the Weimar Jazz Database and our lick library, found by rule: chord tone on at least 3 of the 4 beats, at least one enclosure or two chromatic approaches, and some real tension.":"Generated lines follow the same rule: chord tones on the beat, an enclosure or approach notes in between.";
 }
 function renderAll(){ renderChips(); draw(); }
-function move(d){ cut(); if(st.src==="voc"){ const n=VOCS[st.f][st.vk].length; if(n) st.vi=(st.vi+d+n)%n; } else if(st.src==="real"){ const n=REAL[st.f].length; st.i=(st.i+d+n)%n; } else { let g=GI[st.f]+d; if(g<0) g=0; if(g>=GEN[st.f].length){ const x=gen(st.f); if(x){ GEN[st.f].push(x); } g=GEN[st.f].length-1; } GI[st.f]=g; } save(); draw(); }
+function move(d){ cut(); if(st.src==="top"){ const n=TOPS[st.f].length; if(n) st.ti=(st.ti+d+n)%n; } else if(st.src==="voc"){ const n=VOCS[st.f][st.vk].length; if(n) st.vi=(st.vi+d+n)%n; } else if(st.src==="real"){ const n=REAL[st.f].length; st.i=(st.i+d+n)%n; } else { let g=GI[st.f]+d; if(g<0) g=0; if(g>=GEN[st.f].length){ const x=gen(st.f); if(x){ GEN[st.f].push(x); } g=GEN[st.f].length-1; } GI[st.f]=g; } save(); draw(); }
 // ---- one round: [chord only = your turn] then [chord + line]
 async function playOnce(k,loopIt){
   await audio(); cut(); const my=token; running=true; $("play").textContent="■ Stop";
@@ -196,13 +199,19 @@ async function playOnce(k,loopIt){
   }while(loopIt&&my===token&&st.loop);
   if(my===token) cut();
 }
-$("fam").onclick=e=>{ const c=e.target.closest("[data-f]"); if(!c) return; cut(); st.f=c.dataset.f; st.i=0; st.vi=0; if(st.src==="real"&&!REAL[st.f].length) st.src="gen"; if(st.src==="voc"){ if(!VOCS[st.f][st.vk].length) st.vk=st.vk==="app"?"run":"app"; if(!VOCS[st.f][st.vk].length) st.src="gen"; } save(); renderAll(); };
+$("fam").onclick=e=>{ const c=e.target.closest("[data-f]"); if(!c) return; cut(); st.f=c.dataset.f; st.i=0; st.vi=0; st.ti=0; if(st.src==="top"&&!TOPS[st.f].length) st.src="gen"; if(st.src==="real"&&!REAL[st.f].length) st.src="gen"; if(st.src==="voc"){ if(!VOCS[st.f][st.vk].length) st.vk=st.vk==="app"?"run":"app"; if(!VOCS[st.f][st.vk].length) st.src="gen"; } save(); renderAll(); };
 $("vk").onclick=e=>{ const c=e.target.closest("[data-k]"); if(!c||c.classList.contains("dis")) return; cut(); st.vk=c.dataset.k; st.vi=0; save(); renderAll(); };
 $("src").onclick=e=>{ const c=e.target.closest("[data-s]"); if(!c||c.classList.contains("dis")) return; cut(); st.src=c.dataset.s; if(st.src==="voc"&&!VOCS[st.f][st.vk].length) st.vk=st.vk==="app"?"run":"app"; save(); renderAll(); };
-$("prev").onclick=()=>move(-1); $("next").onclick=()=>move(1);
-$("dice").onclick=()=>{ cut(); const x=gen(st.f); if(x){ GEN[st.f].push(x); GI[st.f]=GEN[st.f].length-1; } draw(); };
+$("prev").onclick=()=>{ move(-1); playOnce(st.key,true); }; $("next").onclick=()=>{ move(1); playOnce(st.key,true); };
+$("dice").onclick=()=>{ cut(); const x=gen(st.f); if(x){ GEN[st.f].push(x); GI[st.f]=GEN[st.f].length-1; } draw(); playOnce(st.key,true); };
 $("viz").onclick=e=>{ const g=e.target.closest("[data-i]"); if(!g) return; const l=lineNow(), i=+g.dataset.i; if(st.hide){ const c=g.querySelector("circle:last-of-type"), t=g.querySelector("text"); const an=analyze(l.f,l.n,!!l.vk); c.setAttribute("class",an.cf[i]?"ct":"nc"); t.textContent=CDEG[((l.n[i]%12)+12)%12]; }
   audio().then(()=>pn(rootMidi(l,st.key)+l.n[i],ctx.currentTime+.02,.9,.85)); };
+$("glow").onclick=()=>{ const l=lineNow(); if(!l) return; cut();
+  const mean=l.n.reduce((a,x)=>a+x,0)/l.n.length, oct=12*Math.round((64-mean)/12), off=l.off||0, mn=(l.f==="min"||l.f==="hdim")?"m":"M", sym={dom:"1\u2077",maj:"1",min:"1m\u2077",hdim:"1m\u2077"}[l.f];
+  const nb=lenB(l), n=l.n.map((p,i)=>[(i+off)*0.5,0.45,p+oct,0,mn]);
+  const label=l.top||(l.vk?(l.vk==="app"?"chromatic approach":"chromatic run"):"8-note line");
+  try{ localStorage.setItem("glow:phrase",JSON.stringify({from:"Bebop Lines",h:mn,c:sym,p:(l.s||"").split(" \u00b7 ").slice(-1)[0]||"",t:FAM[l.f].n,label:label,b:1,n:n,ch:[[0,0,mn,l.f==="maj"?0:1]],len:nb,ph:0,ts:Date.now()})); }catch(e){}
+  location.href="triad-glow.html#phrase"; };
 $("play").onclick=()=>{ if(running){ cut(); return; } playOnce(st.key,true); };
 $("loop").onclick=()=>{ st.loop=!st.loop; save(); renderChips(); };
 $("try").onclick=()=>{ st.tryf=!st.tryf; save(); renderChips(); };

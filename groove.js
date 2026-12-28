@@ -226,6 +226,13 @@
       b.role = i < 1 ? 'count' : 'cal';
       for (let k = 0; k < 4; k++) { clk(at(k)); if (b.role === 'cal') b.targets.push({ t: at(k) }); }
     } else if (i === 0) { b.role = 'count'; for (let k = 0; k < 4; k++) clk(at(k)); }
+    else if (R.melodyPend) {   // the tune gets a bar of its own, on the grid; the next rhythm starts after it
+      const ph = R.melodyPend; R.melodyPend = null; b.role = 'melody';
+      if (S.ride) { [0, 1, 2, 3].forEach(k => ride(at(k), k % 2 ? 1 : .7)); [1.5, 3.5].forEach(x => ride(at(swung(x)), .5)); }
+      const sorted = ph.p.slice().sort((a, c) => a - c), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
+      ph.n.forEach((x, k, n) => pianoNote(ph.p[k] + sh, at(swung(x)), Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
+      const bt = $('#gTuneBtn'); if (bt) setTimeout(() => { bt.disabled = false; bt.textContent = '▶'; }, Math.max(0, (t0 + b.len - ctx.currentTime) * 1000));
+    }
     else {
       const L = S.levels ? lv() : null, echo = L ? true : S.echo;
       const phase = echo ? R.phase : 0;
@@ -260,11 +267,11 @@
   function draw(b) {
     if (b.role === 'rest') $('#head')?.remove();   // keep your taps on screen next to the answer
     else $('#lane').innerHTML = [0, 1, 2, 3].map(k => `<i class="bl" style="left:${k * 23.5 + 3}%"></i>`).join('') + '<i class="head" id="head"></i>';
-    const name = { count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
+    const name = { melody: 'The tune', count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
     $('#gNow').textContent = b.wait || name;
     if (b.role === 'call') showTune(R.phrase);
     $('#gPlay').textContent = b.role === 'rest' && S.play && R.playTxt ? R.playTxt : '';
-    $('#gSub').textContent = b.wait ? (b.wait === 'Let it ring' ? 'Empty bar, then the next rhythm' : 'Real lines from your library, one moment') : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
+    $('#gSub').textContent = b.role === 'melody' ? 'Listen to the notes. The next rhythm comes right after' : b.wait ? (b.wait === 'Let it ring' ? 'Empty bar, then the next rhythm' : 'Real lines from your library, one moment') : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
   }
   /* the tune name stays on screen; the play icon sounds the same idea with its notes, once */
   function showTune(ph) {
@@ -299,14 +306,11 @@
     src.connect(g); g.connect(bus); src.start(t); src.stop(end + .02);
   }
   function playTune() {
-    const ph = R && R.tune; if (!ph || !ctx || !ph.p) return;
-    R.hold = ctx.currentTime + 4 * (60 / bpm()) + 2;   // the next rhythm waits until the notes are done
-    const bt = $('#gTuneBtn'); if (bt) { bt.disabled = true; bt.textContent = '♪'; setTimeout(() => { if (bt) { bt.disabled = false; bt.textContent = '▶'; } }, 4 * (60 / bpm()) * 1000); }
-    const sorted = ph.p.slice().sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
-    if (!pianoBufs) loadPiano();   // not ready yet: play with the synth now, piano from the next press
+    const ph = R && R.tune; if (!ph || !ctx || !ph.p || R.melodyPend) return;
+    if (!pianoBufs) loadPiano();   // not ready yet: the synth plays this time, piano from the next press
     if (ctx.state !== 'running') ctx.resume();
-    const spb = 60 / bpm(), t0 = ctx.currentTime + .06; R.hold = t0 + 4 * spb + .5;
-    ph.n.forEach((x, k, n) => pianoNote(ph.p[k] + sh, t0 + swung(x) * spb, Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
+    R.melodyPend = ph;   // it plays in the next bar, so nothing lands on top of it
+    const bt = $('#gTuneBtn'); if (bt) { bt.disabled = true; bt.textContent = '♪'; }
   }
   function finish(b) {
     if (b.role !== 'answer' && b.role !== 'play') return;

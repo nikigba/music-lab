@@ -22,7 +22,7 @@
       ['speed.html', '⚡ Speed drill'],
       ['home-base.html', '🏠 Triad Home Base'],
       ['solo-ear.html', '🎹 Solo Ear Lessons'],
-      ['solo-pieces.html', '🧩 Solo Pieces (Donna Lee)'],
+      ['solo-pieces.html', '🧩 Solo Pieces (Dexterity, Donna Lee)'],
       ['blues.html?focus=14', '1 → 4'],
       ['blues.html', 'Blues Vocab'],
       ['triad-trainer.html', 'Major Triad Trainer'],
@@ -33,6 +33,7 @@
     { group: 'Triads', items: [
       ['triad-glow.html', '✨ Home Glow: bebop licks'],
       ['bebop-lines.html', '🎺 Bebop Lines: enclosures'],
+      ['counterpoint.html', '🎼 Counterpoint'],
       ['tune-journey.html', '🪐 Tune Journey (prototype)'],
       ['triads-by-chord.html', 'Triads by Chord'],
       ['stitt-licks.html', 'Stitt Lick Triads'],

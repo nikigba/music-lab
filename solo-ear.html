@@ -654,9 +654,9 @@ const SAMPLE_KEYS = Object.keys(PIANO).map(Number).sort((a, b) => a - b);
 function audio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-    master = ctx.createGain(); master.gain.value = 0.9;
+    master = ctx.createGain(); master.gain.value = 0.6;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.25;
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.001; comp.release.value = 0.2;
     master.connect(comp); comp.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
@@ -1690,7 +1690,7 @@ async function playNotes(ids, { withBass = true } = {}) {
   const T = q => t0 + (swingQ(q) - swingQ(PQ(first))) * spq;
   let end = t0;
   ids.forEach(i => { const e = solo.notes[i], ts = T(PQ(e)), te = T(PE(e));
-    piano(disp[i].midi, ts, Math.max(0.08, te - ts) + 0.06, 0.85); light(i, ts, Math.max(ts + 0.07, te - 0.01)); end = Math.max(end, te); });
+    piano(disp[i].midi, ts, Math.max(0.08, te - ts) + 0.03, 0.8); light(i, ts, Math.max(ts + 0.07, te - 0.01)); end = Math.max(end, te); });
   if (withBass && $('bass').checked) {
     const last = solo.notes[ids[ids.length - 1]], q1 = last.q + last.dur;
     solo.chords.forEach((c, ci) => { const nx = solo.chords[ci + 1], a = Math.max(c.q, first.q), b = Math.min(nx ? nx.q : solo.total, q1);
@@ -1939,21 +1939,32 @@ async function playBars(a, b, btn, fromQ = null, toQ = null) {
   const t0 = ctx.currentTime + 0.08, T = q => t0 + (swingQ(q) - swingQ(qa)) * spq;
   playingNow = true; $('playAll').textContent = '❚❚ Pause';
   if (btn) btn.classList.add('on');
+  // Notes are handed to the audio engine a couple of seconds ahead (not all at once), so a long, fast solo can't overload a phone.
+  const pending = [];
   solo.notes.forEach((e, i) => {
     if (e.q < qa - 1e-6 || e.q >= qb - 1e-6) return;
-    if (e.kind === 'g') { const ts = Math.max(t0, T(e.q) - 0.07); piano(disp[i].midi, ts, 0.12, 0.7); light(i, ts, ts + 0.08); return; }
+    if (e.kind === 'g') { const ts = Math.max(t0, T(e.q) - 0.07); pending.push([ts, () => { piano(disp[i].midi, ts, 0.12, 0.7); light(i, ts, ts + 0.08); }]); return; }
     const ts = Math.max(t0, T(PQ(e))), te = T(Math.min(PE(e), qb + 4));
-    at(ts, () => { if (token === playToken) lastQ = e.q; });
-    piano(disp[i].midi, ts, Math.max(0.08, te - ts) + 0.06, 0.85);
-    light(i, ts, Math.max(ts + 0.07, te - 0.01));
+    pending.push([ts, () => {
+      at(ts, () => { if (token === playToken) lastQ = e.q; });
+      piano(disp[i].midi, ts, Math.max(0.08, te - ts) + 0.03, 0.8);
+      light(i, ts, Math.max(ts + 0.07, te - 0.01));
+    }]);
   });
   if ($('bass').checked) {
     solo.chords.forEach((c, ci) => {
       const next = solo.chords[ci + 1], s = Math.max(c.q, qa), e = Math.min(next ? next.q : solo.total, qb);
       if (e <= s + 1e-6) return;
-      const d = dispChords[ci]; piano(bassMidi(d.bass || d.root), T(s), (T(e) - T(s)) + 0.1, 0.5);
+      const d = dispChords[ci]; pending.push([T(s), () => piano(bassMidi(d.bass || d.root), T(s), (T(e) - T(s)) + 0.1, 0.5)]);
     });
   }
+  pending.sort((x, y) => x[0] - y[0]);
+  const pump = () => {
+    if (token !== playToken) return;
+    while (pending.length && pending[0][0] < ctx.currentTime + 1.5) pending.shift()[1]();
+    if (pending.length) { const id = setTimeout(pump, 200); timers.push(id); }
+  };
+  pump();
   // light the bar being played, scroll its row into view
   for (let mi = a; mi <= b; mi++) {
     const m = solo.measures[mi];

@@ -376,8 +376,10 @@ function render(){
     pb.onclick=()=>{ d.pg=!d.pg; d.at=Date.now(); save(); render(); }; }
   { let sp={}; try{ sp=JSON.parse(localStorage.getItem("lab:pieces")||"{}"); }catch(e){}
     const NM=["Turn on the 7, slide down, arpeggio from the 3rd","Turn around 1, then chromatic steps down","Ninth arpeggio up on the ii, V7 climbs and drops","Major 7 arpeggio up, then arpeggio from the b3 of the ii","Scale run down from the 5, chromatic neighbour on the b7","Chromatic climb, run down, VI7 arpeggio from the 3rd","Chromatic walk-down, arpeggio up, chromatic drop","ii arpeggios and an enclosure into the V7","Bridge: neighbours around 7 and 2, then run down","Chromatic wiggles around 3, 4 and 5","1-2-1-7 turn, then diminished arpeggio","Two ii-Vs: run down, arpeggio up","Ending turnaround: arpeggio and chromatic line to #4","Last bars: landing on the 5"];
-    const ci=Math.min(+sp.cur||0,NM.length-1), fin=(sp.done||[]).length>=NM.length;
-    $("spName").textContent=fin?"Donna Lee: all pieces done":"Donna Lee, piece "+(ci+1)+": "+NM[ci];
+    const DXN=["Up the home triad, turn on 1, V7 arpeggio from the b9","1-5-1, step down the VI7, chromatic wiggle on the V7","Slide into the IV, scale run up and turn back","Turn 7-1-2 twice, then step down","The same turn over the ii-V, then land on 1"];
+    const fresh=!sp.tune, nms=fresh?DXN:(sp.names||NM), tn=fresh?"Dexterity":(sp.tn||"Donna Lee"), cur0=fresh?0:(+sp.cur||0), dn=fresh?[]:(sp.done||[]);
+    const ci=Math.min(cur0,nms.length-1), fin=dn.length>=nms.length;
+    $("spName").textContent=fin?tn+": all pieces done":tn+", piece "+(ci+1)+": "+nms[ci];
     $("spD").textContent=fin?"Pick any piece and take it round all keys again.":"Listen to it bar by bar, then Hide numbers and sing it back. Then All keys: play it by ear in each new key. Tap Got it when it feels easy.";
     const on=!!d.pieces, xb=$("spChk");
     $("spBlk").classList.toggle("done",on); xb.textContent=on?"✓":"○";

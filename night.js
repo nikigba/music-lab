@@ -3,13 +3,13 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, pmin: 50, pmax: 90 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, cm: 2, pmin: 50, pmax: 90, tmin: 50, tmax: 90, ttempo: 'rand' }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.game === 'tgrid') S.game = 'techo';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
   #nightBtn[aria-pressed=true]{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
-  #night{position:fixed;inset:0;z-index:99999;background:#000;color:#8a6d3b;display:flex;flex-direction:column;gap:10px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #night{position:fixed;inset:0;z-index:99999;overflow-y:auto;background:#000;color:#8a6d3b;display:flex;flex-direction:column;gap:10px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
   #night[hidden]{display:none!important}
   #night .nrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   #night .nb,#night .nseg button{border:1px solid #2b2113;background:#050403;color:#8a6d3b;border-radius:10px;min-height:40px;min-width:40px;padding:0 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
@@ -32,6 +32,8 @@
   #night .nvtxt{font-size:14px;line-height:1.6;color:#a98445}
   #night .nvtxt b{color:#c9a15a;font-weight:600}
   #night .nvh{font:700 17px Fraunces,Georgia,serif;color:#b58f4a}
+  #night #nBot{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));background:#000;padding:8px 0 calc(14px + env(safe-area-inset-bottom));z-index:3}
+  #night #nPads{flex:1 0 auto}
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
   #night #nGlow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(233,185,110,.55),rgba(233,185,110,.12) 45%,transparent 70%)}
   #night #nGlow.go{animation:nglow 1.4s ease-out}
@@ -41,19 +43,19 @@
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
   document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden><div id="nGlow"></div>
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
-      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button><button data-v="tvanish">Triplet vanish</button><button data-v="techo">Triplet echo</button><button data-v="tswap">Swap grid</button><button data-v="sclave">7/4 clave</button><button data-v="svanish">7/4 keep it</button><button data-v="shands">7/4 two hands</button></div></div>
+      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button><button data-v="tvanish">Triplet vanish</button><button data-v="techo">Triplet echo</button><button data-v="tswap">Swap grid</button><button data-v="sclave">Clave</button><button data-v="svanish">Clave keep it</button><button data-v="scomp">Clave comp</button><button data-v="shands">Clave two hands</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
       <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
       <div class="nseg" id="nBars"><button data-v="2">2 bars silent</button><button data-v="4">4 bars silent</button></div></div>
-    <div class="nrow" id="nSevenRow"><div class="nseg" id="nSPat"><button data-v="slash">Slashes</button><button data-v="clap">Clap your hands</button></div><div class="nseg" id="nSPulse"><button data-v="1">Pulse: quarter</button><button data-v="2">half</button><button data-v="4">whole</button></div></div>
+    <div class="nrow" id="nSevenRow"><div class="nseg" id="nSPat"><button data-v="slash">Slashes</button><button data-v="clap">Clap your hands</button><button data-v="e11">11/8 clave</button></div><div class="nseg" id="nSComp"><button data-v="1">Comp 1 hit a bar</button><button data-v="2">2 hits</button><button data-v="3">3 hits</button></div><div class="nseg" id="nSPulse"><button data-v="1">Pulse: quarter</button><button data-v="2">half</button><button data-v="4">whole</button></div></div>
     <div class="nrow" id="nPTempoRow"><div class="nseg" id="nPTempo"><button data-v="fixed">Fixed tempo</button><button data-v="rand">Random tempo each round</button></div>
       <div class="nseg" id="nSwap"><button data-v="1">Switch sides</button><button data-v="0">Keep sides</button></div></div>
     <div id="nRange"><label class="nrng"><span>Slowest</span><input type="range" id="nRMin" min="40" max="200" step="2"><span id="nRMinV"></span></label>
       <label class="nrng"><span>Fastest</span><input type="range" id="nRMax" min="40" max="200" step="2"><span id="nRMaxV"></span></label></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
     <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
-    <div class="nrow"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button><button class="nb" id="nVizBtn" style="min-height:52px" hidden>Visualise</button></div>
+    <div class="nrow" id="nBot"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button><button class="nb" id="nVizBtn" style="min-height:52px" hidden>Visualise</button></div>
     <div id="nViewer" hidden><div class="nrow" style="padding-left:56px"><button class="nb" id="nVBack">← Back</button><span class="nvh" id="nVHead">Last round</span></div><div id="nVChart"></div><div class="nvtxt" id="nVTxt"></div></div>
   </div>`);
 
@@ -62,7 +64,9 @@
   function audio() {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state !== 'running') ctx.resume();
-    bus = ctx.createGain(); bus.gain.value = S.sound ? 1 : 0; bus.connect(ctx.destination);
+    bus = ctx.createGain(); bus.gain.value = S.sound ? .8 : 0;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 8; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;   // sounds that land together (click + wood + thump) no longer clip
+    bus.connect(lim); lim.connect(ctx.destination);
   }
   const latCal = () => { try { const g = JSON.parse(localStorage.getItem('lab:groove') || '{}'); return g.cal ? g.lat : null; } catch (e) { return null; } };
   const lag = () => { const c = latCal(); return c != null ? c : (ctx.outputLatency || ctx.baseLatency || 0); };
@@ -80,7 +84,7 @@
   const click = (t, accent) => tone(t, 'sine', accent ? 2000 : 1500, accent ? .6 : .5, .05);
   const cue = t => { tone(t, 'sine', 3100, .16, .03); tone(t, 'triangle', 1050, .22, .07); };   // soft, bright tick: your turn starts now
   const wood = t => { tone(t, 'triangle', 392, .5, .09); tone(t, 'sine', 784, .12, .09); };
-  const padL = t => { tone(t, 'triangle', 196, .75, .2); tone(t, 'sine', 98, .4, .2); };   // low thump = left pad
+  const padL = (t, k = 1) => { tone(t, 'triangle', 196, .75 * k, .2); tone(t, 'sine', 98, .4 * k, .2); };   // low thump = left pad
   const padR = t => { tone(t, 'sine', 784, .5, .14); tone(t, 'sine', 1568, .14, .14); };   // bright ping = right pad
   const at = (t, fn) => { const g = gen; setTimeout(() => { if (g === gen) fn(); }, Math.max(0, (t - ctx.currentTime - lag()) * 1000)); };   // run when it is heard
   const buzz = (t, ms) => { if (S.buzz === 'off' || !navigator.vibrate) return; at(t, () => navigator.vibrate(ms)); };
@@ -163,7 +167,9 @@
   }
 
   /* ---------- 3 against 2 ---------- */
-  const rndBpm = prev => { const lo = Math.min(S.pmin, S.pmax - 10), hi = Math.max(S.pmax, lo + 10), apart = Math.min(8, Math.floor((hi - lo) / 3)); let b, n = 0; do b = lo + 2 * Math.floor(Math.random() * ((hi - lo) / 2 + 1)); while (prev && Math.abs(b - prev) < apart && ++n < 50); return b; };
+  const rkeys = () => S.game === 'tvanish' ? ['tmin', 'tmax'] : S.game === 'poly' ? ['pmin', 'pmax'] : ['gmin', 'gmax'];
+  const tkey = () => S.game === 'tvanish' ? 'ttempo' : 'ptempo';
+  const rndBpm = prev => { const [ka, kb] = rkeys(), lo = Math.min(S[ka], S[kb] - 10), hi = Math.max(S[kb], lo + 10), apart = Math.min(8, Math.floor((hi - lo) / 3)); let b, n = 0; do b = lo + 2 * Math.floor(Math.random() * ((hi - lo) / 2 + 1)); while (prev && Math.abs(b - prev) < apart && ++n < 50); return b; };
   function gamePoly(demo) {
     let spb = 60 / (demo ? Math.min(S.bpm, 60) : S.ptempo === 'rand' ? rndBpm(0) : S.bpm), T = 2 * spb;   // random mode: a new tempo for every round   // one cycle: 2 steady beats against 3 evenly spaced notes
     return {
@@ -280,7 +286,7 @@
 
   // 1. Triplet vanish: click + three soft notes per beat, then the soft notes go (click stays), then everything goes
   function gameTVanish() {
-    const spb = 60 / S.bpm, u = spb / 3;
+    const rand = S.ttempo !== 'fixed'; let bpm0 = rand ? rndBpm(0) : S.bpm, spb = 60 / bpm0, u = spb / 3;
     const BL = [['Listen', 'The click and three notes in every beat. Let them settle in your body'],
       ['Click stays', 'The soft notes are gone. Tap all three in every beat: 1 2 3, 1 2 3…'],
       ['Listen', 'The click and three notes in every beat'],
@@ -289,7 +295,8 @@
       spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
       step(t) {
         const i = this.i++, beat = Math.floor(i / 3), sub = i % 3, blk = Math.floor(beat / 8) % 4, bp = beat % 4;
-        if (i % 24 === 0) { this.cur = { blk, targets: [], slots: [] }; at(t, () => say(BL[blk][0], BL[blk][1], null)); if (blk === 0) this.lines = []; }
+        if (i % 96 === 0 && i > 0 && rand) { bpm0 = rndBpm(bpm0); spb = 60 / bpm0; u = spb / 3; this.spb = spb; }   // a new tempo every round
+        if (i % 24 === 0) { this.cur = { blk, targets: [], slots: [], u, bpm: bpm0 }; at(t, () => say(BL[blk][0], BL[blk][1] + (rand ? ` · ${bpm0} bpm` : ''), null)); if (blk === 0) this.lines = []; }
         const c = this.cur;
         if (blk === 0 || blk === 2) { if (sub === 0) { click(t, bp === 0); if (bp === 0 ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, bp === 0 ? 30 : 15); } else voice(t); }
         else {
@@ -301,14 +308,14 @@
         return u;
       },
       judge(c) {
-        const r = match(this, c.targets, u * .4, u * 1.5), n = c.targets.length, perfect = r.hit === n && !r.extra;
-        let line = `${c.blk === 1 ? 'Click stays' : 'Silent'}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`;
+        const u = c.u, r = match(this, c.targets, u * .4, u * 1.5), n = c.targets.length, perfect = r.hit === n && !r.extra;
+        let line = `${c.blk === 1 ? 'Click stays' : 'Silent'}${rand ? ' · ' + c.bpm + ' bpm' : ''}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`;
         const pos = [0, 1, 2].map(k => { const e = r.errs.filter((x, i) => i % 3 === k && x != null); return e.length >= 2 ? ms(mean(e)) : null; });
         if (pos.every(x => x != null)) { const worst = pos.reduce((a, x, k) => Math.abs(x) > Math.abs(pos[a]) ? k : a, 0);
           line += Math.abs(pos[worst]) < 25 ? ' · even' : ` · note ${worst + 1} was ${Math.abs(pos[worst])} ms ${pos[worst] > 0 ? 'late' : 'early'}`; }
         this.lines.push(line); say(null, null, this.lines.join('\n'));
         c.slots.forEach((sl, i) => { sl.e = r.errs[i]; });
-        setViz({ game: 'tvanish', head: 'Triplet vanish · ' + (c.blk === 1 ? 'the click stays' : 'silent'), u, slots: c.slots, extras: r.extraTaps });
+        setViz({ game: 'tvanish', head: 'Triplet vanish · ' + (c.blk === 1 ? 'the click stays' : 'silent') + (rand ? ' · ' + c.bpm + ' bpm' : ''), u, slots: c.slots, extras: r.extraTaps });
         if (c.blk === 3 && perfect) celebrate();
       }
     };
@@ -415,11 +422,13 @@
   /* ---------- visualise the last 3 against 2 round ---------- */
   /* ---------- 7/4: the two pages (slashes and "Clap your hands") ---------- */
   // patterns as eighth-note positions inside one 7/4 bar (14 eighths)
-  const SEV = { slash: { n: 'Slashes', hits: [0, 2, 4, 7, 9, 11], txt: '3½ + 3½' }, clap: { n: 'Clap your hands', hits: [0, 4, 8, 11], txt: '2 + 2 + 1½ + 1½' } };
+  const SEV = { slash: { n: 'Slashes', hits: [0, 2, 4, 7, 9, 11], txt: '3½ + 3½', len: 14, cl: 2, kn: ['on the beat', 'the "and"'], kf: ee => ee % 2, bf: ee => Math.floor(ee / 2), nm: ee => 'beat ' + (Math.floor(ee / 2) + 1) + (ee % 2 ? ' (the "and")' : '') },
+    clap: { n: 'Clap your hands', hits: [0, 4, 8, 11], txt: '2 + 2 + 1½ + 1½', len: 14, cl: 2, kn: ['on the beat', 'the "and"'], kf: ee => ee % 2, bf: ee => Math.floor(ee / 2), nm: ee => 'beat ' + (Math.floor(ee / 2) + 1) + (ee % 2 ? ' (the "and")' : '') },
+    e11: { n: '11/8 clave', hits: [0, 3, 5, 7, 9], txt: '123 12 12 12 12', len: 11, cl: 1, kn: ['1', '2', '3'], kf: ee => ee - [0, 3, 5, 7, 9].filter(g => g <= ee).pop(), bf: ee => [0, 3, 5, 7, 9].filter(g => g <= ee).length - 1, nm: ee => 'group ' + ([0, 3, 5, 7, 9].indexOf(ee) + 1) } };
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, lcm = (a, b) => a * b / gcd(a, b);
   const SEVPH = { sclave: ['L', 'T'], svanish: ['L', 'T', 'L', 'S'] };
-  const SEVNAME = { sclave: '7/4 clave', svanish: '7/4 keep it', shands: '7/4 two hands' };
-  const SKN = ['on the beat', 'the "and"'];
-  function sevenLabels(sw) {
+  const SEVNAME = { sclave: 'Clave: play with the click', svanish: 'Clave: keep it', shands: 'Clave: two hands', scomp: 'Clave: comp' };
+    function sevenLabels(sw) {
     const L = $('#nPadL'), Rr = $('#nPadR');
     L.textContent = sw ? 'Pattern' : 'Pulse'; Rr.textContent = sw ? 'Pulse' : 'Pattern';
     L.style.borderColor = sw ? '#b58f4a' : '#4f6f8f'; Rr.style.borderColor = sw ? '#4f6f8f' : '#b58f4a';
@@ -427,20 +436,20 @@
   }
   // one hand: listen, tap it with the click, (listen again, keep it silent)
   function gameSeven(mode) {
-    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, BL = 28, ph = SEVPH[mode];
+    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, LEN = P.len, cl = P.cl, BL = 2 * LEN, ph = SEVPH[mode];
     const TXT = { L: ['Listen', 'Click on every beat and the pattern (' + P.txt + '), two bars'], T: ['Your turn, click on', 'Tap the pattern in time with the click. Two bars'], S: ['Silent', 'Only a soft tick on beat 1 of each bar. Keep the pattern going'] };
     return {
       spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
       step(t) {
-        const i = this.i++, b = Math.floor(i / BL), e = i % BL, ee = e % 14, beat = Math.floor(ee / 2), p = ph[b % ph.length];
+        const i = this.i++, b = Math.floor(i / BL), e = i % BL, ee = e % LEN, p = ph[b % ph.length];
         if (e === 0) { this.cur = { p, targets: [], slots: [] }; if (b % ph.length === 0) this.lines = []; at(t, () => say(TXT[p][0], TXT[p][1], null)); if (p !== 'L') cue(t); }
         const cur = this.cur, hit = hits.includes(ee);
-        if (ee % 2 === 0) {
-          if (p === 'S') { if (beat === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); } }
-          else { click(t, beat === 0); buzz(t, beat === 0 ? 30 : 15); }
+        if (ee % cl === 0) {
+          if (p === 'S') { if (ee === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); } }
+          else { click(t, ee === 0); buzz(t, ee === 0 ? 30 : 15); }
         }
         if (p === 'L') { if (hit) wood(t); }
-        else { cur.slots.push({ t, on: hit, k: ee % 2, beat }); if (hit) cur.targets.push(t); }
+        else { cur.slots.push({ t, on: hit, k: P.kf(ee), beat: P.bf(ee) }); if (hit) cur.targets.push(t); }
         if (e === BL - 1 && p !== 'L') { const last = cur.targets[cur.targets.length - 1]; at(last + .9 * u + 2 * lag(), () => this.judge(cur)); }
         return u;
       },
@@ -449,33 +458,70 @@
         this.lines.push(`${cur.p === 'S' ? 'Silent' : 'Click on'}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`);
         say(null, null, this.lines.join('\n'));
         let q = 0; cur.slots.forEach(x => { if (x.on) x.e = r.errs[q++]; });
-        setViz({ game: mode, head: `${SEVNAME[mode]} · ${P.n} · ${cur.p === 'S' ? 'silent' : 'click on'}`, u, slots: cur.slots, extras: r.extraTaps, kn: SKN });
+        setViz({ game: mode, head: `${SEVNAME[mode]} · ${P.n} · ${cur.p === 'S' ? 'silent' : 'click on'}`, u, slots: cur.slots, extras: r.extraTaps, kn: P.kn });
         if (perfect && (cur.p === 'S' || mode === 'sclave')) celebrate();
+      }
+    };
+  }
+  // comp: the whole clave plays, you are told which 1 or 2 hits are yours, then the clave goes quiet and you play only those
+  function gameSevenComp() {
+    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, LEN = P.len, cl = P.cl, BL = 2 * LEN, PH = ['L', 'T', 'T', 'S'], nh = Math.max(1, Math.min(3, S.cm | 0));
+    const nm = P.nm;
+    let mine = [], prev = '';
+    const pick = () => { let c, k = 0; do { const a = hits.slice().sort(() => Math.random() - .5).slice(0, nh).sort((x, y) => x - y); c = a; } while (c.join() === prev && ++k < 30); prev = c.join(); return c; };
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lines: [],
+      step(t) {
+        const i = this.i++, b = Math.floor(i / BL), e = i % BL, ee = e % LEN, ph = PH[b % 4];
+        if (e === 0) {
+          if (b % 4 === 0) { mine = pick(); this.lines = []; }
+          const list = mine.map(nm).join(' and '), mm = mine.slice();
+          this.cur = { ph, targets: [], slots: [], mine: mm };
+          const TX = { L: ['Listen · yours: ' + list, 'Yours are the bright bell, the rest is soft wood. Listen to where the bell falls in the bar'], T: ['Your turn · play only: ' + list, 'Click on, clave silent. Tap just ' + (nh === 1 ? 'that one' : nh === 2 ? 'those two' : 'those three') + ' in every bar'], S: ['Silent · play only: ' + list, 'Only a tick on beat 1. Same hits, no click'] }[ph];
+          at(t, () => say(TX[0], TX[1], null)); if (ph !== 'L') cue(t);
+        }
+        const cur = this.cur, hit = hits.includes(ee), my = cur.mine.includes(ee);
+        if (ee % cl === 0) {
+          if (ph === 'S') { if (ee === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); } }
+          else { click(t, ee === 0); buzz(t, ee === 0 ? 30 : 15); }
+        }
+        if (ph === 'L') { if (hit) { if (my) { tone(t, 'sine', 1175, .55, .22); tone(t, 'sine', 2349, .18, .16); } else { tone(t, 'triangle', 392, .22, .08); } } }   // yours = a clear bell, the rest = a soft wood
+        else { cur.slots.push({ t, on: my, k: P.kf(ee), beat: P.bf(ee) }); if (my) cur.targets.push(t); }
+        if (e === BL - 1 && ph !== 'L') { const last = cur.targets[cur.targets.length - 1]; at(last + .9 * u + 2 * lag(), () => this.judge(cur)); }
+        return u;
+      },
+      judge(cur) {
+        const r = match(this, cur.targets, u * .4, u * 1.5), n = cur.targets.length, perfect = r.hit === n && !r.extra;
+        this.lines.push(`${cur.ph === 'S' ? 'Silent' : 'Click on'} · ${cur.mine.map(nm).join(' + ')}: ${r.hit} of ${n}${perfect ? ' ✨' : ''}${r.extra ? ` · ${r.extra} extra` : ''}`);
+        say(null, null, this.lines.join('\n'));
+        let q = 0; cur.slots.forEach(x => { if (x.on) x.e = r.errs[q++]; });
+        setViz({ game: 'scomp', head: `Clave comp · ${P.n} · ${cur.mine.map(nm).join(' + ')}`, u, slots: cur.slots, extras: r.extraTaps, kn: P.kn });
+        if (perfect && cur.ph === 'S') celebrate();
       }
     };
   }
   // two hands: the pattern against a steady pulse that runs across the bar lines (swaps hands every other cycle)
   function gameSevenHands() {
-    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, pl = S.sp || 2, BL = 14 * pl, PH = ['L', 'T', 'S'], PN = { 1: 'quarter', 2: 'half', 4: 'whole' }[pl];
+    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, pl = S.sp || 2, LEN = P.len, cl = P.cl, BL = lcm(LEN, 2 * pl), PH = ['L', 'T', 'S'], PN = { 1: 'quarter', 2: 'half', 4: 'whole' }[pl];
     const TXT = sw => ({
-      L: ['Listen' + (sw ? ' · hands swapped' : ''), `Pattern (${P.txt}) in wood, against a ${PN}-note pulse in low thumps. They meet on beat 1`],
+      L: ['Listen' + (sw ? ' · hands swapped' : ''), `Listen to the pattern (${P.txt}). In your turn you tap it with one thumb, and a steady ${PN}-note pulse with the other`],
       T: ['Your turn, click on', sw ? 'Left thumb: the pattern. Right thumb: the pulse' : 'Left thumb: the pulse. Right thumb: the pattern'],
       S: ['Silent', 'Only a tick on beat 1 of each bar. Keep both going'] });
     return {
       spb, i: 0, nextT: ctx.currentTime + .2, tapsL: [], tapsR: [], usedL: new Set(), usedR: new Set(), swapShown: false, sw: false, lines: [],
       step(t) {
-        const i = this.i++, b = Math.floor(i / BL), e = i % BL, ee = e % 14, beat = Math.floor(ee / 2), ph = PH[b % 3], cyc = Math.floor(b / 3);
+        const i = this.i++, b = Math.floor(i / BL), e = i % BL, ee = e % LEN, ph = PH[b % 3], cyc = Math.floor(b / 3);
         if (e === 0) {
           if (b % 3 === 0) { const sw = S.swapOn !== false && cyc % 2 === 1; this.sw = sw; this.lines = []; at(t, () => { if (R === this) { this.swapShown = sw; sevenLabels(sw); } }); }
           this.cur = { ph, L: [], R: [], sL: [], sR: [] }; const sw0 = this.sw; at(t, () => say(...TXT(sw0)[ph], null)); if (ph !== 'L') cue(t);
         }
         const cur = this.cur, hp = hits.includes(ee), hl = e % (2 * pl) === 0;
-        if (ee % 2 === 0) {
-          if (ph === 'S') { if (beat === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); } }
-          else { click(t, beat === 0); buzz(t, beat === 0 ? 30 : 15); }
+        if (ee % cl === 0) {
+          if (ph === 'S') { if (ee === 0) { tone(t, 'sine', 900, .22, .06); buzz(t, 30); } }
+          else { click(t, ee === 0); buzz(t, ee === 0 ? 30 : 15); }
         }
-        if (ph === 'L') { if (hp) wood(t); if (hl) padL(t); }
-        else { cur.sR.push({ t, on: hp, k: ee % 2, beat }); cur.sL.push({ t, on: hl, k: ee % 2, beat }); if (hp) cur.R.push(t); if (hl) cur.L.push(t); }
+        if (ph === 'L') { if (hp) wood(t); }
+        else { cur.sR.push({ t, on: hp, k: P.kf(ee), beat: P.bf(ee) }); cur.sL.push({ t, on: hl, k: P.kf(ee), beat: P.bf(ee) }); if (hp) cur.R.push(t); if (hl) cur.L.push(t); }
         if (e === BL - 1 && ph !== 'L') { const last = Math.max(cur.R[cur.R.length - 1] || 0, cur.L[cur.L.length - 1] || 0); at(last + .9 * u + 2 * lag(), () => this.judge(cur)); }
         return u;
       },
@@ -486,9 +532,9 @@
         this.lines.push(`${cur.ph === 'S' ? 'Silent' : 'Click on'} · pulse ${rL.hit}/${cur.L.length}${rL.extra ? ` (+${rL.extra})` : ''} · pattern ${rR.hit}/${cur.R.length}${rR.extra ? ` (+${rR.extra})` : ''}${perfect ? ' ✨' : ''}`);
         say(null, null, this.lines.join('\n'));
         let q = 0; cur.sR.forEach(x => { if (x.on) x.e = rR.errs[q++]; }); q = 0; cur.sL.forEach(x => { if (x.on) x.e = rL.errs[q++]; });
-        const ds = [{ head: `Pattern · ${P.n}`, u, slots: cur.sR, extras: rR.extraTaps, kn: SKN }, { head: `Pulse · ${PN} notes`, u, slots: cur.sL, extras: rL.extraTaps, kn: SKN }];
+        const ds = [{ head: `Pattern · ${P.n}`, u, slots: cur.sR, extras: rR.extraTaps, kn: P.kn }, { head: `Pulse · ${PN} notes`, u, slots: cur.sL, extras: rL.extraTaps, kn: P.kn }];
         ds.forEach(d => { d.kind = 'grid'; d.t0 = d.slots[0].t; d.t1 = d.slots[d.slots.length - 1].t; });
-        LASTR = { game: 'shands', kind: 'multi', head: `7/4 two hands · ${cur.ph === 'S' ? 'silent' : 'click on'}`, list: ds }; $('#nVizBtn').hidden = false;
+        LASTR = { game: 'shands', kind: 'multi', head: `Clave two hands · ${cur.ph === 'S' ? 'silent' : 'click on'}`, list: ds }; $('#nVizBtn').hidden = false;
         if (perfect && cur.ph === 'S') celebrate();
       }
     };
@@ -538,7 +584,7 @@
     });
     $('#nVTxt').innerHTML = '● the 2 · ◆ the 3 · × missed<br><span style="color:#7fc29a">green</span> on the beat (within 30 ms) · <span style="color:#6f9fd8">blue</span> early, fast · <span style="color:#e0715a">orange</span> late, slow<br><br>' + lines.join('<br>') + '<br><br>Above the line = late (slow). Below = early (fast).';
   }
-  const VIZ = ['poly', 'tvanish', 'techo', 'tswap', 'sclave', 'svanish', 'shands'];
+  const VIZ = ['poly', 'tvanish', 'techo', 'tswap', 'sclave', 'svanish', 'scomp', 'shands'];
   function setViz(d) { d.kind = 'grid'; d.t0 = d.slots[0].t; d.t1 = d.slots[d.slots.length - 1].t; LASTR = d; $('#nVizBtn').hidden = false; }
   // a grid round: the slots you should have hit (rings), where your taps landed (dots), and the timing error of each in ms
   function gridParts(d) {
@@ -590,7 +636,7 @@
   }
 
   /* ---------- engine ---------- */
-  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, tvanish: gameTVanish, techo: gameTEcho, tswap: gameTSwap, sclave: () => gameSeven('sclave'), svanish: () => gameSeven('svanish'), shands: gameSevenHands, demo: () => gamePoly(true) };
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, tvanish: gameTVanish, techo: gameTEcho, tswap: gameTSwap, sclave: () => gameSeven('sclave'), svanish: () => gameSeven('svanish'), shands: gameSevenHands, scomp: gameSevenComp, demo: () => gamePoly(true) };
   function pump() {
     if (!R) return;
     while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
@@ -619,9 +665,10 @@
     tvanish: ['Triplet vanish', 'Click plus three soft notes per beat. First the notes vanish, then the click too. Keep tapping all three'],
     techo: ['Triplet echo', 'A one-beat pattern on the three triplet notes plays four times. Then you tap it back four times'],
     tswap: ['Swap grid', 'Straight 8ths and triplets. When the knock sounds on beat 1, switch to the other grid'],
-    sclave: ['7/4 clave', 'Two bars to listen, then two bars to tap the pattern with the click. Pick the slashes or Clap your hands'],
-    svanish: ['7/4 keep it', 'Listen, tap it with the click, listen again, then keep it going with only a tick on beat 1'],
-    shands: ['7/4 two hands', 'One thumb the pattern, the other a steady pulse that runs across the bar lines. The hands swap every other round'],
+    sclave: ['Clave', 'Two bars to listen, then two bars to tap the pattern with the click. Pick the slashes or Clap your hands'],
+    svanish: ['Clave: keep it', 'Listen, tap it with the click, listen again, then keep it going with only a tick on beat 1'],
+    scomp: ['Clave: comp', 'The clave plays, and you are told which 1 or 2 hits are yours. Then the clave goes quiet and you play only those, in time'],
+    shands: ['Clave: two hands', 'One thumb the pattern, the other a steady pulse that runs across the bar lines. The hands swap every other round'],
     double: ['Double time', 'The click stays put. You feel twice as fast: normal, then double with every tick, then half the ticks, then silent']
   };
 
@@ -632,7 +679,7 @@
     const t = heard - lag();
     if (S.game === 'poly') { const lg = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; R.taps.push({ t, side: lg }); if (R.demo) (lg === 'R' ? padR : padL)(ctx.currentTime); }
     else if (S.game === 'shands') { const role = R.swapShown ? (side === 'L' ? 'R' : 'L') : side; (role === 'L' ? R.tapsL : R.tapsR).push(t); }
-    else if (['vanish', 'double', 'tvanish', 'techo', 'tswap', 'sclave', 'svanish'].includes(S.game)) R.taps.push(t);
+    else if (['vanish', 'double', 'tvanish', 'techo', 'tswap', 'sclave', 'svanish', 'scomp'].includes(S.game)) R.taps.push(t);
     else if (R.onTap) R.onTap(t, side);
     const p = $(side === 'R' ? '#nPadR' : '#nPadL'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
   }
@@ -655,12 +702,14 @@
     document.querySelectorAll('#nBuzz button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.buzz));
     document.querySelectorAll('#nBars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.bars)));
     $('#nBpm').textContent = S.bpm + ' bpm';
-    const prand = S.game === 'poly' && S.ptempo === 'rand', [ra, rb] = S.game === 'poly' ? ['pmin', 'pmax'] : ['gmin', 'gmax'];
-    document.querySelectorAll('#nPTempo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.ptempo));
+    const prand = (S.game === 'poly' || S.game === 'tvanish') && S[tkey()] === 'rand', [ra, rb] = rkeys();
+    document.querySelectorAll('#nPTempo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[tkey()]));
     document.querySelectorAll('#nSwap button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.swapOn !== false ? '1' : '0')));
-    const sev = ['sclave', 'svanish', 'shands'].includes(S.game);
-    $('#nPTempoRow').style.display = S.game === 'poly' || S.game === 'shands' ? '' : 'none'; $('#nPTempo').style.display = S.game === 'poly' ? '' : 'none';
-    $('#nSevenRow').style.display = sev ? '' : 'none'; $('#nSPulse').style.display = S.game === 'shands' ? '' : 'none';
+    const sev = ['sclave', 'svanish', 'shands', 'scomp'].includes(S.game);
+    $('#nSwap').style.display = S.game === 'tvanish' ? 'none' : '';
+    $('#nPTempoRow').style.display = S.game === 'poly' || S.game === 'shands' || S.game === 'tvanish' ? '' : 'none'; $('#nPTempo').style.display = S.game === 'poly' || S.game === 'tvanish' ? '' : 'none';
+    $('#nSevenRow').style.display = sev ? '' : 'none'; $('#nSPulse').style.display = S.game === 'shands' ? '' : 'none'; $('#nSComp').style.display = S.game === 'scomp' ? '' : 'none';
+    document.querySelectorAll('#nSComp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.cm)));
     document.querySelectorAll('#nSPat button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sc));
     document.querySelectorAll('#nSPulse button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.sp)));
     $('#nTempoRow').style.display = S.game === 'guess' || prand ? 'none' : '';
@@ -677,16 +726,17 @@
     if (S.game === 'shands') sevenLabels(!!(R && R.swapShown));
   }
   document.querySelectorAll('#nGame button').forEach(b => b.onclick = () => { S.game = b.dataset.v; save(); if (R) stop(); paint(); say(...GAME_TXT[S.game], ''); });
-  document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? 1 : 0; paint(); });
+  document.querySelectorAll('#nSound button').forEach(b => b.onclick = () => { S.sound = b.dataset.v === '1'; save(); if (bus) bus.gain.value = S.sound ? .8 : 0; paint(); });
   document.querySelectorAll('#nBuzz button').forEach(b => b.onclick = () => { S.buzz = b.dataset.v; save(); paint(); if (S.buzz !== 'off' && navigator.vibrate) navigator.vibrate(30); });
   document.querySelectorAll('#nBars button').forEach(b => b.onclick = () => { S.bars = +b.dataset.v; save(); if (R) { stop(); } paint(); });
-  const rk = () => S.game === 'poly' ? ['pmin', 'pmax'] : ['gmin', 'gmax'];
+  const rk = rkeys;
   $('#nRMin').oninput = e => { const [a, b] = rk(); S[a] = Math.min(+e.target.value, S[b] - 10); save(); paint(); };
   $('#nRMax').oninput = e => { const [a, b] = rk(); S[b] = Math.max(+e.target.value, S[a] + 10); save(); paint(); };
   document.querySelectorAll('#nSPat button').forEach(b => b.onclick = () => { S.sc = b.dataset.v; save(); if (R) stop(); paint(); });
+  document.querySelectorAll('#nSComp button').forEach(b => b.onclick = () => { S.cm = +b.dataset.v; save(); if (R) stop(); paint(); });
   document.querySelectorAll('#nSPulse button').forEach(b => b.onclick = () => { S.sp = +b.dataset.v; save(); if (R) stop(); paint(); });
   document.querySelectorAll('#nSwap button').forEach(b => b.onclick = () => { S.swapOn = b.dataset.v === '1'; save(); paint(); });   // takes effect from the next round
-  document.querySelectorAll('#nPTempo button').forEach(b => b.onclick = () => { S.ptempo = b.dataset.v; save(); if (R) stop(); paint(); });
+  document.querySelectorAll('#nPTempo button').forEach(b => b.onclick = () => { S[tkey()] = b.dataset.v; save(); if (R) stop(); paint(); });
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());
