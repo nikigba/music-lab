@@ -34,6 +34,7 @@
       ['triad-glow.html', '✨ Home Glow: bebop licks'],
       ['bebop-lines.html', '🎺 Bebop Lines: enclosures'],
       ['counterpoint.html', '🎼 Counterpoint'],
+      ['tension.html', '🎯 Tension map (Monk)'],
       ['tune-journey.html', '🪐 Tune Journey (prototype)'],
       ['triads-by-chord.html', 'Triads by Chord'],
       ['stitt-licks.html', 'Stitt Lick Triads'],

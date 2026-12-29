@@ -91,8 +91,20 @@ function partner(m,c){
   opts.forEach((x,i)=>{ const r=(((x-root)%12)+12)%12; const sc=pool.ct.includes(r)?0:pool.sc.includes(r)?1:2; const tot=sc*2+i*.1; if(tot<bs){bs=tot;best={m:x,out:sc===2}} });
   return best;
 }
+// Monk's way: lean on the melody with a clash (m2, M7, tritone, M2) using notes of the chord; on a long note let it settle a half-way through
+// onto a 3rd or 6th; on short notes leave the clash hanging, then rest. Clash and silence take turns.
+function monkPair(m,c,dur,S){
+  const pool=POOL[c[3]]||POOL.major, root=c[2], d=st.dir, md=x=>(((x-root)%12)+12)%12;
+  const rank=x=>pool.ct.includes(md(x))?0:pool.sc.includes(md(x))?1:2;
+  const pick=(list)=>{ let b=null,bs=9; list.forEach((v,i)=>{ const x=m+d*v, sc=rank(x)*2+i*.1; if(sc<bs){bs=sc;b={m:x,out:rank(x)===2}} }); return b; };
+  if(dur>=1){ S.rest=false; const a=pick([1,11,6,2]), z=pick([3,4,8,9]); return {m:a.m,m2:z.m,out:z.out}; }
+  if(S.rest){ S.rest=false; return {m:null,m2:null,out:false}; }
+  S.rest=true; const a=pick([1,11,6,2]); return {m:a.m,m2:null,out:a.out};
+}
 function build(){
-  const T=tune(); return T.nt.map((n,i)=>{ const c=chordAt(T,n[0],n[1]), p=partner(n[3],c); return {bar:n[0],q:n[0]*4+n[1],dur:n[2],m:n[3],c:p.m,out:p.out,ch:c}; });
+  const T=tune(), S={rest:false}; return T.nt.map((n,i)=>{ const c=chordAt(T,n[0],n[1]);
+    if(st.iv==="monk"){ const p=monkPair(n[3],c,n[2],S); return {bar:n[0],q:n[0]*4+n[1],dur:n[2],m:n[3],c:p.m,c2:p.m2,out:p.out,ch:c}; }
+    const p=partner(n[3],c); return {bar:n[0],q:n[0]*4+n[1],dur:n[2],m:n[3],c:p.m,c2:null,out:p.out,ch:c}; });
 }
 function rangeBars(){ const T=tune(); if(st.range===0) return [0,T.bars-1]; const a=(st.range-1)*4; return [a,Math.min(T.bars-1,a+3)]; }
 function chordNotes(root,kind,k){ const pc=(root+k)%12; let bass=36+pc; if(bass<40) bass+=12;
@@ -105,7 +117,7 @@ function schedule(t0,a,z){
     cs.forEach((c,i)=>{ const q0=Math.max(a*4,c[0]*4+c[1]), nx=cs[i+1], q1=nx?nx[0]*4+nx[1]:(z+1)*4, cn=chordNotes(c[2],c[3],st.key);
       pn(cn[0],t(q0),(q1-q0)*b*.9,.5); cn.slice(1).forEach((m,j)=>pn(m,t(q0)+j*.012,(q1-q0)*b*.9,.2)); }); }
   P.forEach((x,i)=>{ if(x.bar<a||x.bar>z) return; const d=Math.max(.1,x.dur*b*.95);
-    if(st.mel) pn(x.m+s,t(x.q),d,.85); if(st.cp) pn(x.c+s,t(x.q),d,.75);
+    if(st.mel) pn(x.m+s,t(x.q),d,.85); if(st.cp&&x.c!=null){ if(x.c2!=null){ pn(x.c+s,t(x.q),d*.5,.75); pn(x.c2+s,t(x.q+x.dur/2),d*.5,.75); } else pn(x.c+s,t(x.q),d,.75); }
     const el=document.querySelector(`.col[data-i="${i}"]`); if(el) at(t(x.q),()=>{ document.querySelectorAll(".col.now").forEach(e=>e.classList.remove("now")); el.classList.add("now"); }); });
   return (z-a+1)*4*b;
 }
@@ -117,9 +129,9 @@ async function playOnce(a,z){
 }
 function render(){
   const T=tune(), P=build(), [a,z]=rangeBars();
-  $("sub").textContent=`${T.name}, ${T.by}. Pick an interval and hear a second voice move with it.`;
+  $("sub").textContent=`${T.name}, ${T.by}. ${st.iv==="monk"?"Monk mode: the second voice leans on the melody with a clash (2nd, 7th, tritone), settles on long notes, and goes silent after a short clash.":"Pick an interval and hear a second voice move with it."}`;
   $("tunes").innerHTML=Object.keys(TUNES).map(k=>`<span class="chip${k===st.tune?" on":""}" data-t="${k}">${TUNES[k].name}</span>`).join("");
-  $("ivs").innerHTML=Object.keys(INTV).map(k=>`<span class="chip${+k===st.iv?" on":""}" data-v="${k}">${INTV[k].n}</span>`).join("");
+  $("ivs").innerHTML=Object.keys(INTV).map(k=>`<span class="chip${+k===st.iv?" on":""}" data-v="${k}">${INTV[k].n}</span>`).join("")+`<span class="chip${st.iv==="monk"?" on":""}" data-v="monk">🎹 Monk</span>`;
   $("dUp").classList.toggle("on",st.dir===1); $("dDn").classList.toggle("on",st.dir===-1);
   const nr=Math.ceil(T.bars/4); $("range").innerHTML=`<span class="lbl">Which bars</span>`+["All"].concat(Array.from({length:nr},(_,i)=>`${i*4+1}–${Math.min(T.bars,i*4+4)}`)).map((o,i)=>`<span class="chip${i===st.range?" on":""}" data-r="${i}">${o}</span>`).join("");
   const mm=(id,on,txt)=>{ $(id).textContent=(on?"🔊 ":"🔇 ")+txt; $(id).classList.toggle("off",!on); $(id).classList.toggle("on",on); };
@@ -127,8 +139,9 @@ function render(){
   let h=""; for(let bar=0;bar<T.bars;bar++){
     const sel=bar>=a&&bar<=z, chs=T.ch.filter(c=>c[0]===bar).map(c=>`<span class="cc">${DEG[c[2]]}${SUF[c[3]]||""}</span>`).join("");
     h+=`<div class="bar${sel?" sel":""}"><div class="lab"><button class="bp" data-b="${bar}" aria-label="Play bar ${bar+1}">▶</button>Bar ${bar+1} ${chs}</div>`;
-    P.forEach((x,i)=>{ if(x.bar!==bar) return; const mi=DEG[((x.m%12)+12)%12], ci=DEG[((x.c%12)+12)%12], iv=Math.abs(x.c-x.m), nm=IVN[iv]||String(iv);
-      const mel=`<span class="n m${st.mel?"":" dim"}${st.hide?" hid":""}" data-p="m" data-i="${i}">${mi}</span>`, cp=`<span class="n c${st.cp?"":" dim"}${st.hide?" hid":""}" data-p="c" data-i="${i}">${ci}</span>`;
+    P.forEach((x,i)=>{ if(x.bar!==bar) return; const dg=v=>DEG[((v%12)+12)%12], iw=v=>{ const k=Math.abs(v-x.m); return IVN[k]||String(k); };
+      const mi=dg(x.m), ci=x.c==null?"–":x.c2!=null?dg(x.c)+"→"+dg(x.c2):dg(x.c), nm=x.c==null?"rest":x.c2!=null?iw(x.c)+"→"+iw(x.c2):iw(x.c);
+      const mel=`<span class="n m${st.mel?"":" dim"}${st.hide?" hid":""}" data-p="m" data-i="${i}">${mi}</span>`, cp=`<span class="n c${st.cp&&x.c!=null?"":" dim"}${st.hide?" hid":""}" data-p="c" data-i="${i}">${ci}</span>`;
       h+=`<div class="col" data-i="${i}">${st.dir===1?cp+mel:mel+cp}<span class="iv${x.out?" out":""}${st.hide?" hid":""}">${nm}</span></div>`; });
     h+="</div>"; }
   $("grid").innerHTML=h;
@@ -137,12 +150,12 @@ function render(){
 }
 const redo=()=>{ const was=running; cut(); save(); render(); };
 $("tunes").onclick=e=>{ const c=e.target.closest("[data-t]"); if(!c||c.dataset.t===st.tune) return; st.tune=c.dataset.t; st.range=0; redo(); };
-$("ivs").onclick=e=>{ const c=e.target.closest("[data-v]"); if(!c) return; st.iv=+c.dataset.v; redo(); };
+$("ivs").onclick=e=>{ const c=e.target.closest("[data-v]"); if(!c) return; st.iv=c.dataset.v==='monk'?'monk':+c.dataset.v; redo(); };
 $("dUp").onclick=()=>{ st.dir=1; redo(); }; $("dDn").onclick=()=>{ st.dir=-1; redo(); };
 $("range").onclick=e=>{ const c=e.target.closest("[data-r]"); if(!c) return; st.range=+c.dataset.r; redo(); };
 $("mMel").onclick=()=>{ st.mel=!st.mel; redo(); }; $("mCp").onclick=()=>{ st.cp=!st.cp; redo(); }; $("mCh").onclick=()=>{ st.ch=!st.ch; redo(); };
 $("grid").onclick=e=>{ const bp=e.target.closest(".bp"); if(bp){ playOnce(+bp.dataset.b,+bp.dataset.b); return; } const n=e.target.closest(".n"); if(!n) return; const P=build(), x=P[+n.dataset.i]; if(st.hide){ n.classList.remove("hid"); const col=n.parentNode; col.querySelectorAll(".n,.iv").forEach(y=>y.classList.remove("hid")); }
-  audio().then(()=>{ const s=shiftOf(st.key); pn((n.dataset.p==="m"?x.m:x.c)+s,ctx.currentTime+.02,.9,.85); }); };
+  audio().then(()=>{ const s=shiftOf(st.key); const t=ctx.currentTime+.02; if(n.dataset.p==="m") pn(x.m+s,t,.9,.85); else if(x.c!=null){ if(x.c2!=null){ pn(x.c+s,t,.45,.85); pn(x.c2+s,t+.45,.6,.85); } else pn(x.c+s,t,.9,.85); } }); };
 $("play").onclick=()=>{ if(running){ cut(); return; } playOnce(); };
 $("loop").onclick=()=>{ st.loop=!st.loop; save(); render(); };
 $("slow").onclick=()=>{ half=!half; $("slow").classList.toggle("on",half); };

@@ -205,6 +205,14 @@
     s.connect(f); f.connect(env(t, v * .22, .35)); s.start(t); s.stop(t + .4);
     [3140, 4270, 5410].forEach(hz => osc(t, 'sine', hz, v * .035, .5));
   }
+  // every tap landed on time and none missing or extra: a golden glow, a rising chime, a double buzz
+  function celebrate() {
+    let g = document.getElementById('gGlow');
+    if (!g) { document.head.insertAdjacentHTML('beforeend', '<style>#gGlow{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;background:radial-gradient(circle at 50% 55%,rgba(233,185,110,.45),rgba(233,185,110,0) 65%)}#gGlow.go{animation:gglow 1.1s ease-out}@keyframes gglow{0%{opacity:0}15%{opacity:1}100%{opacity:0}}</style>'); document.body.insertAdjacentHTML('beforeend', '<div id="gGlow"></div>'); g = document.getElementById('gGlow'); }
+    g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
+    if (ctx && bus) { const t = ctx.currentTime + .02; [523, 659, 784, 1047].forEach((f, i) => { osc(t + i * .09, 'sine', f, .32, .5); osc(t + i * .09, 'triangle', f * 2, .06, .35); }); }
+    try { navigator.vibrate && navigator.vibrate([50, 40, 50, 40, 140]); } catch (e) {}
+  }
   const clk = t => { osc(t, 'sine', 1500, .55, .05); };
   const voice = (t, len) => { osc(t, 'triangle', 392, .5, len); osc(t, 'sine', 784, .12, len); };
 
@@ -329,6 +337,7 @@
     const total = Math.max(b.targets.length, b.taps.length), ok = !shift && good.length / total >= .7;
     R.tries = ok ? 0 : (R.tries || 0) + 1;
     if (!ok && R.tries < 3) R.again = b.phrase; else R.tries = 0;   // three goes, then move on
+    if (ok && b.role === 'answer' && !shift && b.taps.length === b.targets.length && good.length === b.targets.length) celebrate();
     result(ok, shift ? `Right rhythm, one beat ${shift > 0 ? 'late' : 'early'}` : `${good.length} of ${total} on time${lean}`);
   }
   function frame() {

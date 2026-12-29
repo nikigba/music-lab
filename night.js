@@ -3,7 +3,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, cm: 2, pmin: 50, pmax: 90, tmin: 50, tmax: 90, ttempo: 'rand' }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, cm: 2, pmin: 50, pmax: 90, tmin: 50, tmax: 90, ttempo: 'rand', eclick: 'stay', ewait: 0, eclimb: 0, emix: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.game === 'tgrid') S.game = 'techo';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -51,6 +51,9 @@
     <div class="nrow" id="nSevenRow"><div class="nseg" id="nSPat"><button data-v="slash">Slashes</button><button data-v="clap">Clap your hands</button><button data-v="e11">11/8 clave</button></div><div class="nseg" id="nSComp"><button data-v="1">Comp 1 hit a bar</button><button data-v="2">2 hits</button><button data-v="3">3 hits</button></div><div class="nseg" id="nSPulse"><button data-v="1">Pulse: quarter</button><button data-v="2">half</button><button data-v="4">whole</button></div></div>
     <div class="nrow" id="nPTempoRow"><div class="nseg" id="nPTempo"><button data-v="fixed">Fixed tempo</button><button data-v="rand">Random tempo each round</button></div>
       <div class="nseg" id="nSwap"><button data-v="1">Switch sides</button><button data-v="0">Keep sides</button></div></div>
+    <div class="nrow" id="nEchoRow"><button class="nb" id="nELDn" aria-label="Easier level">−</button><span id="nEL"></span><button class="nb" id="nELUp" aria-label="Harder level">+</button></div>
+    <div class="nrow" id="nEchoOpt"><div class="nseg" id="nEClick"><button data-v="stay">Click stays</button><button data-v="gone">Click vanishes</button></div><div class="nseg" id="nEWait"><button data-v="0">Tap right away</button><button data-v="1">Wait a bar</button></div>
+      <div class="nseg" id="nEClimb"><button data-v="0">Same tempo</button><button data-v="1">Tempo climbs</button></div><div class="nseg" id="nEMix"><button data-v="0">In order</button><button data-v="1">Mixed levels</button></div></div>
     <div id="nRange"><label class="nrng"><span>Slowest</span><input type="range" id="nRMin" min="40" max="200" step="2"><span id="nRMinV"></span></label>
       <label class="nrng"><span>Fastest</span><input type="range" id="nRMax" min="40" max="200" step="2"><span id="nRMaxV"></span></label></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
@@ -329,7 +332,8 @@
     { L: 6, lo: 2, hi: 3, anchor: 1 }, { L: 6, lo: 3, hi: 4, anchor: 1 }, { L: 6, lo: 3, hi: 4 }, { L: 6, lo: 2, hi: 3, maxDown: 1 }, { L: 6, lo: 3, hi: 5, maxDown: 1 },
     { L: 12, lo: 4, hi: 6, anchor: 1, minDown: 2 }, { L: 12, lo: 5, hi: 7, anchor: 1, minDown: 2 }, { L: 12, lo: 4, hi: 6, anchor: 1, minDown: 1 }, { L: 12, lo: 5, hi: 7, minDown: 1 },
     { L: 12, lo: 4, hi: 6, maxDown: 2 }, { L: 12, lo: 6, hi: 8, maxDown: 2 }, { L: 12, lo: 5, hi: 7, maxDown: 1 }, { L: 12, lo: 6, hi: 8, maxDown: 1 },
-    { L: 12, lo: 4, hi: 6, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 1 }, { L: 12, lo: 8, hi: 10, maxDown: 1 }];
+    { L: 12, lo: 4, hi: 6, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 0 }, { L: 12, lo: 6, hi: 8, maxDown: 1 }, { L: 12, lo: 8, hi: 10, maxDown: 1 },
+    { L: 24, lo: 8, hi: 11, anchor: 1, minDown: 2 }, { L: 24, lo: 9, hi: 12, maxDown: 3 }, { L: 24, lo: 10, hi: 13, maxDown: 2 }, { L: 24, lo: 10, hi: 14, maxDown: 0 }];   // 21-24: a pattern two bars long
   const NLV = TLV.length;
   function tpat(lvl, last) {
     if (lvl < 3) { const lst = TPAT[lvl]; let p; do { p = rnd(lst); } while (lst.length > 1 && patTxt(p) === last); return p; }
@@ -343,6 +347,7 @@
       if (c.minDown != null && dn < c.minDown) continue;
       if (c.L > 3 && p.slice(0, 3).join() === p.slice(3, 6).join() && (c.L === 6 || p.slice(0, 6).join() === p.slice(6).join())) continue;   // no pattern that is just a smaller one repeated
       if (c.L === 12 && p.slice(0, 6).join() === p.slice(6).join()) continue;
+      if (c.L === 24 && (p.slice(0, 12).join() === p.slice(12).join() || p.slice(0, 6).join() === p.slice(6, 12).join())) continue;
       if (patTxt(p) === last) continue;
       return p;
     }
@@ -350,38 +355,49 @@
   }
   const patTxt = p => p.map((x, k) => x ? k % 3 + 1 : '_').reduce((a, c, k) => a + (k && k % 3 === 0 ? '  ·  ' : k ? ' ' : '') + c, '');
   function gameTEcho() {
-    const spb = 60 / S.bpm, u = spb / 3;
-    return {
-      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lvl: Math.min(S.tl || 0, NLV - 1), good: 0, last: '', done: 0, perf: 0,
+    let spb = 60 / S.bpm, u = spb / 3;
+    const G = {
+      get spb() { return spb; }, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(), lvl: Math.min(S.tl || 0, NLV - 1), good: 0, last: '', done: 0, perf: 0,
+      c0: 0, cl: 30, W: 12, TS: 12, nb: null,
       step(t) {
-        const i = this.i++, rs = i % 30, beat = Math.floor(rs / 3), sub = rs % 3;
-        if (rs === 0) {
-          const p = tpat(this.lvl, this.last); this.last = patTxt(p); this.pat = p; this.targets = []; this.slots = [];
+        const rs = this.i - this.c0; this.i++;
+        if (rs === 0) {   // a new round: tempo, level and the length of the round are fixed here
+          if (this.nb) { S.bpm = this.nb; this.nb = null; save(); spb = 60 / S.bpm; u = spb / 3; paint(); }
+          this.rl = S.emix ? Math.floor(Math.random() * (this.lvl + 1)) : this.lvl;
+          const p = tpat(this.rl, this.last); this.last = patTxt(p); this.pat = p; this.targets = []; this.slots = [];
+          this.W = Math.max(12, p.length); this.TS = this.W + (S.ewait ? 12 : 0); this.cl = this.TS + this.W + 6; this.gone = S.eclick === 'gone';
           at(t, () => say('Listen', 'The pattern plays through, then you play it back. Don\'t tap yet', null));
-          at(t + 12 * u, () => say('Your turn', 'Tap the same pattern back, over the next four beats', null));
-          at(t + 24 * u, () => say(null, 'Breathe. A new pattern is coming', null));
+          if (S.ewait) at(t + this.W * u, () => say('Hold it', 'Silence. Keep the pattern in your head', null));
+          at(t + this.TS * u, () => say('Your turn', 'Tap the pattern back' + (this.gone ? ', no click' : ''), null));
+          at(t + (this.TS + this.W) * u, () => say(null, 'Breathe. A new pattern is coming', null));
         }
-        if (sub === 0) { const a = beat === 0 || beat === 4; click(t, a); if (a ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, a ? 30 : 15); }
-        if (rs === 12) cue(t);
-        const pi = rs % this.pat.length, on = !!this.pat[pi];
-        if (beat < 4) { if (on) wood(t); }
-        else if (beat < 8) { this.slots.push({ t, on, k: sub, beat: beat - 4 }); if (on) this.targets.push(t); }
-        if (rs === 23) { const tg = this.targets, p = this.pat, lvl = this.lvl, sl = this.slots;
+        const { W, TS } = this, beat = Math.floor(rs / 3), sub = rs % 3, listen = rs < W, turn = rs >= TS && rs < TS + W;
+        if (sub === 0 && (!this.gone || listen)) { const a = beat % 4 === 0; click(t, a); if (a ? S.buzz !== 'off' : S.buzz === 'all') buzz(t, a ? 30 : 15); }
+        if (rs === TS) cue(t);
+        if (listen) { if (this.pat[rs % this.pat.length]) wood(t); }
+        else if (turn) { const k = rs - TS, on = !!this.pat[k % this.pat.length]; this.slots.push({ t, on, k: sub, beat: Math.floor(k / 3) }); if (on) this.targets.push(t); }
+        if (rs === TS + W - 1) { const tg = this.targets, p = this.pat, lvl = this.rl, sl = this.slots;
           if (tg.length) at(t + .9 * u + 2 * lag(), () => this.judge(tg, p, lvl, sl)); }
+        if (rs === this.cl - 1) this.c0 += this.cl;
         return u;
       },
       judge(tg, p, lvl, sl) {
         const r = match(this, tg, u * .4, u * 1.5), perfect = r.hit === tg.length && !r.extra;
         let q = 0; sl.forEach(x => { if (x.on) x.e = r.errs[q++]; });
-        setViz({ game: 'techo', head: 'Triplet echo · ' + patTxt(p), u, slots: sl, extras: r.extraTaps });
-        this.done++; if (perfect) { this.perf++; this.good++; } else this.good = 0;
+        setViz({ game: 'techo', head: 'Triplet echo · level ' + (lvl + 1) + ' · ' + patTxt(p), u, slots: sl, extras: r.extraTaps });
+        this.done++; if (perfect) this.perf++;
         let up = '';
-        if (this.good >= 2 && this.lvl < NLV - 1) { this.lvl++; this.good = 0; S.tl = this.lvl; save(); up = '\nLevel up: harder patterns next'; }
+        if (lvl === this.lvl) {   // only rounds at your level count towards moving up
+          if (perfect) this.good++; else this.good = 0;
+          if (this.good >= 2 && this.lvl < NLV - 1) { this.lvl++; this.good = 0; S.tl = this.lvl; save(); up = '\nLevel up: harder patterns next'; paint();
+            if (S.eclimb) { const nb = Math.min(160, S.bpm + 4); if (nb !== S.bpm) { this.nb = nb; up += ' · ' + nb + ' bpm'; } } }
+        }
         const miss = tg.length - r.hit;
         say(null, null, `${patTxt(p)}  ${perfect ? '✨' : ''}\n${r.hit} of ${tg.length}${r.extra ? ` · ${r.extra} extra` : ''}${miss && !r.extra ? ' · some notes missed' : ''} · level ${lvl + 1}/${NLV}${up}`);
         if (perfect && this.perf % 3 === 0) celebrate();
       }
     };
+    return G;
   }
 
   // 4. Swap on cue: straight 8ths and triplets over the click. The cue (a low knock on beat 1) means: switch to the other grid
@@ -663,7 +679,7 @@
     guess: ['Tempo guess', 'It plays 8 beats. Then you tap the same tempo with no click'],
     poly: ['3 against 2', 'Left thumb taps 2 evenly, right thumb taps 3 evenly. Both land together on beat 1'],
     tvanish: ['Triplet vanish', 'Click plus three soft notes per beat. First the notes vanish, then the click too. Keep tapping all three'],
-    techo: ['Triplet echo', 'A one-beat pattern on the three triplet notes plays four times. Then you tap it back four times'],
+    techo: ['Triplet echo', 'A pattern on the triplet notes plays through. Then you tap it back. Pick your start level below'],
     tswap: ['Swap grid', 'Straight 8ths and triplets. When the knock sounds on beat 1, switch to the other grid'],
     sclave: ['Clave', 'Two bars to listen, then two bars to tap the pattern with the click. Pick the slashes or Clap your hands'],
     svanish: ['Clave: keep it', 'Listen, tap it with the click, listen again, then keep it going with only a tick on beat 1'],
@@ -712,6 +728,9 @@
     document.querySelectorAll('#nSComp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.cm)));
     document.querySelectorAll('#nSPat button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sc));
     document.querySelectorAll('#nSPulse button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.sp)));
+    const te = S.game === 'techo'; $('#nEchoRow').style.display = te ? '' : 'none'; $('#nEchoOpt').style.display = te ? '' : 'none';
+    $('#nEL').textContent = 'Start level ' + (Math.min(S.tl || 0, NLV - 1) + 1) + ' of ' + NLV;
+    [['#nEClick', S.eclick], ['#nEWait', String(S.ewait)], ['#nEClimb', String(S.eclimb)], ['#nEMix', String(S.emix)]].forEach(([q, v]) => document.querySelectorAll(q + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)));
     $('#nTempoRow').style.display = S.game === 'guess' || prand ? 'none' : '';
     $('#nRange').style.display = S.game === 'guess' || prand ? '' : 'none';
     $('#nRMin').value = S[ra]; $('#nRMax').value = S[rb]; $('#nRMinV').textContent = S[ra] + ' bpm'; $('#nRMaxV').textContent = S[rb] + ' bpm';
@@ -737,6 +756,9 @@
   document.querySelectorAll('#nSPulse button').forEach(b => b.onclick = () => { S.sp = +b.dataset.v; save(); if (R) stop(); paint(); });
   document.querySelectorAll('#nSwap button').forEach(b => b.onclick = () => { S.swapOn = b.dataset.v === '1'; save(); paint(); });   // takes effect from the next round
   document.querySelectorAll('#nPTempo button').forEach(b => b.onclick = () => { S[tkey()] = b.dataset.v; save(); if (R) stop(); paint(); });
+  const elSet = d => { S.tl = Math.min(NLV - 1, Math.max(0, (S.tl || 0) + d)); save(); if (R) stop(); paint(); };
+  $('#nELDn').onclick = () => elSet(-1); $('#nELUp').onclick = () => elSet(1);
+  [['#nEClick', 'eclick', v => v], ['#nEWait', 'ewait', v => +v], ['#nEClimb', 'eclimb', v => +v], ['#nEMix', 'emix', v => +v]].forEach(([q, k, f]) => document.querySelectorAll(q + ' button').forEach(b => b.onclick = () => { S[k] = f(b.dataset.v); save(); if (R) stop(); paint(); }));
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());
