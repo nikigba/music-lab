@@ -3,7 +3,7 @@
 (function () {
   const $ = s => document.querySelector(s);
   const KEY = 'lab:night';
-  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, cm: 2, pmin: 50, pmax: 90, tmin: 50, tmax: 90, ttempo: 'rand', eclick: 'stay', ewait: 0, eclimb: 0, emix: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+  const S = Object.assign({ sound: true, buzz: 'beat1', bpm: 70, game: 'vanish', bars: 4, gmin: 60, gmax: 140, ptempo: 'fixed', swapOn: true, sc: 'slash', sp: 2, cm: 2, pmin: 50, pmax: 90, tmin: 50, tmax: 90, ttempo: 'rand', eclick: 'stay', ewait: 0, eclimb: 0, emix: 0, erep: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.game === 'tgrid') S.game = 'techo';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -37,13 +37,24 @@
   #night #nGo{min-height:52px;font-size:16px;border-color:#4a3920;color:#b58f4a}
   #night #nGlow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(233,185,110,.55),rgba(233,185,110,.12) 45%,transparent 70%)}
   #night #nGlow.go{animation:nglow 1.4s ease-out}
+  /* big pads: the tap area takes over the whole screen, the text floats on top (button in the bottom row) */
+    #night.full{padding:0;gap:0;overflow:hidden}
+    #night.full>.nrow:not(#nBot),#night.full #nRange,#night.full #nShow,#night.full #nVizBtn{display:none!important}
+    #night.full #nPads{position:fixed;inset:0;z-index:2;gap:0;min-height:0}
+    #night.full #nPads button{border-radius:0;border-width:1px}
+    #night.full #nNow,#night.full #nSub,#night.full #nScore{position:fixed;left:0;right:0;z-index:4;pointer-events:none;margin:0;text-shadow:0 0 6px #000,0 0 12px #000}
+    #night.full #nNow{top:calc(8px + env(safe-area-inset-top));font-size:22px;min-height:0}
+    #night.full #nSub{top:calc(44px + env(safe-area-inset-top));font-size:12px;min-height:0;padding:0 16px}
+    #night.full #nScore{bottom:calc(60px + env(safe-area-inset-bottom));font-size:12px;min-height:0;padding:0 16px;line-height:1.3}
+    #night.full #nBot{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));left:auto;padding:0;background:transparent;z-index:5;width:auto}
+    #night.full #nBot .nb{min-height:40px;opacity:.75;flex:0 0 auto!important;background:#000}
   @keyframes nglow{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
   </style>`);
 
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="nightBtn" aria-pressed="false">Night mode</button>');
   document.body.insertAdjacentHTML('beforeend', `<div id="night" hidden><div id="nGlow"></div>
     <div class="nrow"><button class="nb" id="nX" aria-label="Close">✕</button>
-      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button><button data-v="tvanish">Triplet vanish</button><button data-v="techo">Triplet echo</button><button data-v="tswap">Swap grid</button><button data-v="sclave">Clave</button><button data-v="svanish">Clave keep it</button><button data-v="scomp">Clave comp</button><button data-v="shands">Clave two hands</button></div></div>
+      <div class="nseg" id="nGame"><button data-v="vanish">Vanishing beat</button><button data-v="guess">Tempo guess</button><button data-v="poly">3 against 2</button><button data-v="double">Double time</button><button data-v="tvanish">Triplet vanish</button><button data-v="techo">Triplet echo</button><button data-v="tswap">Swap grid</button><button data-v="sloop">Clave non-stop</button><button data-v="sclave">Clave</button><button data-v="svanish">Clave keep it</button><button data-v="scomp">Clave comp</button><button data-v="shands">Clave two hands</button></div></div>
     <div class="nrow"><div class="nseg" id="nSound"><button data-v="1">Sound</button><button data-v="0">No sound</button></div>
       <div class="nseg" id="nBuzz"><button data-v="off">No buzz</button><button data-v="beat1">Buzz on 1</button><button data-v="all">Buzz every beat</button></div></div>
     <div class="nrow" id="nTempoRow"><button class="nb" id="nDn" aria-label="Slower">−</button><span id="nBpm"></span><button class="nb" id="nUp" aria-label="Faster">+</button>
@@ -53,12 +64,12 @@
       <div class="nseg" id="nSwap"><button data-v="1">Switch sides</button><button data-v="0">Keep sides</button></div></div>
     <div class="nrow" id="nEchoRow"><button class="nb" id="nELDn" aria-label="Easier level">−</button><span id="nEL"></span><button class="nb" id="nELUp" aria-label="Harder level">+</button></div>
     <div class="nrow" id="nEchoOpt"><div class="nseg" id="nEClick"><button data-v="stay">Click stays</button><button data-v="gone">Click vanishes</button></div><div class="nseg" id="nEWait"><button data-v="0">Tap right away</button><button data-v="1">Wait a bar</button></div>
-      <div class="nseg" id="nEClimb"><button data-v="0">Same tempo</button><button data-v="1">Tempo climbs</button></div><div class="nseg" id="nEMix"><button data-v="0">In order</button><button data-v="1">Mixed levels</button></div></div>
+      <div class="nseg" id="nEClimb"><button data-v="0">Same tempo</button><button data-v="1">Tempo climbs</button></div><div class="nseg" id="nERep"><button data-v="1">Repeat until perfect</button><button data-v="0">New each round</button></div><div class="nseg" id="nEMix"><button data-v="0">In order</button><button data-v="1">Mixed levels</button></div></div>
     <div id="nRange"><label class="nrng"><span>Slowest</span><input type="range" id="nRMin" min="40" max="200" step="2"><span id="nRMinV"></span></label>
       <label class="nrng"><span>Fastest</span><input type="range" id="nRMax" min="40" max="200" step="2"><span id="nRMaxV"></span></label></div>
     <div id="nNow"></div><div id="nSub"></div><div id="nScore" aria-live="polite"></div>
     <div id="nPads"><button id="nPadL"></button><button id="nPadR"></button></div>
-    <div class="nrow" id="nBot"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button><button class="nb" id="nVizBtn" style="min-height:52px" hidden>Visualise</button></div>
+    <div class="nrow" id="nBot"><button class="nb" id="nGo" style="flex:1">Start</button><button class="nb" id="nFull" style="min-height:52px" aria-label="Make the tap area fill the screen">⤢ Big pads</button><button class="nb" id="nShow" style="min-height:52px">Show me how</button><button class="nb" id="nVizBtn" style="min-height:52px" hidden>Visualise</button></div>
     <div id="nViewer" hidden><div class="nrow" style="padding-left:56px"><button class="nb" id="nVBack">← Back</button><span class="nvh" id="nVHead">Last round</span></div><div id="nVChart"></div><div class="nvtxt" id="nVTxt"></div></div>
   </div>`);
 
@@ -363,10 +374,11 @@
         const rs = this.i - this.c0; this.i++;
         if (rs === 0) {   // a new round: tempo, level and the length of the round are fixed here
           if (this.nb) { S.bpm = this.nb; this.nb = null; save(); spb = 60 / S.bpm; u = spb / 3; paint(); }
-          this.rl = S.emix ? Math.floor(Math.random() * (this.lvl + 1)) : this.lvl;
-          const p = tpat(this.rl, this.last); this.last = patTxt(p); this.pat = p; this.targets = []; this.slots = [];
+          const retry = !!(S.erep && this.pat && this.miss && this.rl <= this.lvl);   // missed last time: the same pattern again
+          if (!retry) { this.rl = S.emix ? Math.floor(Math.random() * (this.lvl + 1)) : this.lvl; const p0 = tpat(this.rl, this.last); this.last = patTxt(p0); this.pat = p0; }
+          const p = this.pat; this.retry = retry; this.targets = []; this.slots = [];
           this.W = Math.max(12, p.length); this.TS = this.W + (S.ewait ? 12 : 0); this.cl = this.TS + this.W + 6; this.gone = S.eclick === 'gone';
-          at(t, () => say('Listen', 'The pattern plays through, then you play it back. Don\'t tap yet', null));
+          at(t, () => say(retry ? 'Listen · same again' : 'Listen', retry ? 'The same pattern once more, then play it back. Don\'t tap yet' : 'The pattern plays through, then you play it back. Don\'t tap yet', null));
           if (S.ewait) at(t + this.W * u, () => say('Hold it', 'Silence. Keep the pattern in your head', null));
           at(t + this.TS * u, () => say('Your turn', 'Tap the pattern back' + (this.gone ? ', no click' : ''), null));
           at(t + (this.TS + this.W) * u, () => say(null, 'Breathe. A new pattern is coming', null));
@@ -385,7 +397,7 @@
         const r = match(this, tg, u * .4, u * 1.5), perfect = r.hit === tg.length && !r.extra;
         let q = 0; sl.forEach(x => { if (x.on) x.e = r.errs[q++]; });
         setViz({ game: 'techo', head: 'Triplet echo · level ' + (lvl + 1) + ' · ' + patTxt(p), u, slots: sl, extras: r.extraTaps });
-        this.done++; if (perfect) this.perf++;
+        this.done++; if (perfect) this.perf++; this.miss = !perfect;
         let up = '';
         if (lvl === this.lvl) {   // only rounds at your level count towards moving up
           if (perfect) this.good++; else this.good = 0;
@@ -476,6 +488,20 @@
         let q = 0; cur.slots.forEach(x => { if (x.on) x.e = r.errs[q++]; });
         setViz({ game: mode, head: `${SEVNAME[mode]} · ${P.n} · ${cur.p === 'S' ? 'silent' : 'click on'}`, u, slots: cur.slots, extras: r.extraTaps, kn: P.kn });
         if (perfect && (cur.p === 'S' || mode === 'sclave')) celebrate();
+      }
+    };
+  }
+  // non-stop: the clave never goes quiet. Click on every beat, pattern as bright wood, beat 1 marked. Nothing to score, just live in it
+  function gameSevenLoop() {
+    const spb = 60 / S.bpm, u = spb / 2, P = SEV[S.sc] || SEV.slash, hits = P.hits, LEN = P.len, cl = P.cl;
+    return {
+      spb, i: 0, nextT: ctx.currentTime + .2, taps: [], used: new Set(),
+      step(t) {
+        const i = this.i++, ee = i % LEN, bar = Math.floor(i / LEN) + 1;
+        if (ee === 0) at(t, () => say('Clave non-stop · ' + P.n, 'Pattern ' + P.txt + '. It never stops. Count it, tap it, clap it. Round ' + bar, null));
+        if (ee % cl === 0) { click(t, ee === 0); buzz(t, ee === 0 ? 30 : 15); }
+        if (hits.includes(ee)) { wood(t); const k = hits.indexOf(ee) + 1; at(t, () => say(null, 'Hit ' + k + ' of ' + hits.length + ' · ' + P.nm(ee) + ' · round ' + bar, null)); }
+        return u;
       }
     };
   }
@@ -652,7 +678,7 @@
   }
 
   /* ---------- engine ---------- */
-  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, tvanish: gameTVanish, techo: gameTEcho, tswap: gameTSwap, sclave: () => gameSeven('sclave'), svanish: () => gameSeven('svanish'), shands: gameSevenHands, scomp: gameSevenComp, demo: () => gamePoly(true) };
+  const GAMES = { vanish: gameVanish, guess: gameGuess, poly: () => gamePoly(), double: gameDouble, tvanish: gameTVanish, techo: gameTEcho, tswap: gameTSwap, sloop: gameSevenLoop, sclave: () => gameSeven('sclave'), svanish: () => gameSeven('svanish'), shands: gameSevenHands, scomp: gameSevenComp, demo: () => gamePoly(true) };
   function pump() {
     if (!R) return;
     while (R.nextT != null && R.nextT < ctx.currentTime + .15) {
@@ -660,15 +686,18 @@
       R.nextT = d == null ? null : R.nextT + d;
     }
   }
+  function fullSet() { $('#night').classList.toggle('full', !!S.full); $('#nFull').textContent = S.full ? '⤡ Small pads' : '⤢ Big pads'; }
+  S.full = false; fullSet();   // big pads are a per-visit choice, so the setup screen is always there on opening
+  $('#nFull').onclick = () => { S.full = !S.full; fullSet(); };
   function begin(g) {
-    gen++; audio(); R = GAMES[g || S.game](); R.sound = S.sound; if ((g || S.game) === 'poly' || g === 'demo') polyLabels(false); else paint();
+    gen++; audio(); $('#night').classList.add('run'); fullSet(); R = GAMES[g || S.game](); R.sound = S.sound; if ((g || S.game) === 'poly' || g === 'demo') polyLabels(false); else paint();
     timer = setInterval(pump, 25); pump();
     $('#nGo').textContent = 'Stop';
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
   }
   function again() { if (!R) return; gen++; clearInterval(timer); const g = S.game; R = null; if (g === S.game && !$('#night').hidden) { begin(); } }
   function stop() {
-    gen++; clearInterval(timer); timer = null; R = null;
+    gen++; clearInterval(timer); timer = null; R = null; $('#night').classList.remove('run');
     try { bus && bus.disconnect(); } catch (e) {}
     try { wake && wake.release(); } catch (e) {} wake = null;
     $('#nGo').textContent = 'Start';
@@ -681,6 +710,7 @@
     tvanish: ['Triplet vanish', 'Click plus three soft notes per beat. First the notes vanish, then the click too. Keep tapping all three'],
     techo: ['Triplet echo', 'A pattern on the triplet notes plays through. Then you tap it back. Pick your start level below'],
     tswap: ['Swap grid', 'Straight 8ths and triplets. When the knock sounds on beat 1, switch to the other grid'],
+    sloop: ['Clave non-stop', 'The clave plays all the time with the click. No silent bars, no scoring. Listen, count, tap or clap along until it settles in'],
     sclave: ['Clave', 'Two bars to listen, then two bars to tap the pattern with the click. Pick the slashes or Clap your hands'],
     svanish: ['Clave: keep it', 'Listen, tap it with the click, listen again, then keep it going with only a tick on beat 1'],
     scomp: ['Clave: comp', 'The clave plays, and you are told which 1 or 2 hits are yours. Then the clave goes quiet and you play only those, in time'],
@@ -721,7 +751,7 @@
     const prand = (S.game === 'poly' || S.game === 'tvanish') && S[tkey()] === 'rand', [ra, rb] = rkeys();
     document.querySelectorAll('#nPTempo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[tkey()]));
     document.querySelectorAll('#nSwap button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.swapOn !== false ? '1' : '0')));
-    const sev = ['sclave', 'svanish', 'shands', 'scomp'].includes(S.game);
+    const sev = ['sloop', 'sclave', 'svanish', 'shands', 'scomp'].includes(S.game);
     $('#nSwap').style.display = S.game === 'tvanish' ? 'none' : '';
     $('#nPTempoRow').style.display = S.game === 'poly' || S.game === 'shands' || S.game === 'tvanish' ? '' : 'none'; $('#nPTempo').style.display = S.game === 'poly' || S.game === 'tvanish' ? '' : 'none';
     $('#nSevenRow').style.display = sev ? '' : 'none'; $('#nSPulse').style.display = S.game === 'shands' ? '' : 'none'; $('#nSComp').style.display = S.game === 'scomp' ? '' : 'none';
@@ -730,7 +760,7 @@
     document.querySelectorAll('#nSPulse button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S.sp)));
     const te = S.game === 'techo'; $('#nEchoRow').style.display = te ? '' : 'none'; $('#nEchoOpt').style.display = te ? '' : 'none';
     $('#nEL').textContent = 'Start level ' + (Math.min(S.tl || 0, NLV - 1) + 1) + ' of ' + NLV;
-    [['#nEClick', S.eclick], ['#nEWait', String(S.ewait)], ['#nEClimb', String(S.eclimb)], ['#nEMix', String(S.emix)]].forEach(([q, v]) => document.querySelectorAll(q + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)));
+    [['#nEClick', S.eclick], ['#nEWait', String(S.ewait)], ['#nEClimb', String(S.eclimb)], ['#nEMix', String(S.emix)], ['#nERep', String(S.erep)]].forEach(([q, v]) => document.querySelectorAll(q + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)));
     $('#nTempoRow').style.display = S.game === 'guess' || prand ? 'none' : '';
     $('#nRange').style.display = S.game === 'guess' || prand ? '' : 'none';
     $('#nRMin').value = S[ra]; $('#nRMax').value = S[rb]; $('#nRMinV').textContent = S[ra] + ' bpm'; $('#nRMaxV').textContent = S[rb] + ' bpm';
@@ -758,7 +788,7 @@
   document.querySelectorAll('#nPTempo button').forEach(b => b.onclick = () => { S[tkey()] = b.dataset.v; save(); if (R) stop(); paint(); });
   const elSet = d => { S.tl = Math.min(NLV - 1, Math.max(0, (S.tl || 0) + d)); save(); if (R) stop(); paint(); };
   $('#nELDn').onclick = () => elSet(-1); $('#nELUp').onclick = () => elSet(1);
-  [['#nEClick', 'eclick', v => v], ['#nEWait', 'ewait', v => +v], ['#nEClimb', 'eclimb', v => +v], ['#nEMix', 'emix', v => +v]].forEach(([q, k, f]) => document.querySelectorAll(q + ' button').forEach(b => b.onclick = () => { S[k] = f(b.dataset.v); save(); if (R) stop(); paint(); }));
+  [['#nEClick', 'eclick', v => v], ['#nEWait', 'ewait', v => +v], ['#nEClimb', 'eclimb', v => +v], ['#nEMix', 'emix', v => +v], ['#nERep', 'erep', v => +v]].forEach(([q, k, f]) => document.querySelectorAll(q + ' button').forEach(b => b.onclick = () => { S[k] = f(b.dataset.v); save(); if (R) stop(); paint(); }));
   const bpmSet = d => { S.bpm = Math.min(160, Math.max(40, S.bpm + d)); save(); if (R) { stop(); } paint(); };
   $('#nDn').onclick = () => bpmSet(-4); $('#nUp').onclick = () => bpmSet(4);
   $('#nGo').onclick = () => (R ? stop() : begin());

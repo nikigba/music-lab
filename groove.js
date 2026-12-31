@@ -48,6 +48,20 @@
   .lane .tp.off{background:var(--red)}
   #pad{display:block;width:100%;height:150px;border-radius:20px;border:2px solid var(--acc);background:var(--accbg);color:var(--acc);font:700 22px Fraunces,Georgia,serif;touch-action:none;user-select:none;cursor:pointer}
   #pad:active{background:var(--acc);color:#1a130b}
+  #gBar{display:flex;gap:8px;margin-top:8px}#gBar .chip{flex:1;min-height:48px}
+  body.gfull{overflow:hidden}
+  body.gfull #pad{position:fixed;inset:0;z-index:40;width:auto;height:auto;border-radius:0;border-width:1px}
+  body.gfull #gNow,body.gfull #gSub,body.gfull #gScore,body.gfull #gPlay{position:fixed;left:0;right:0;z-index:42;pointer-events:none;margin:0;min-height:0;text-shadow:0 0 6px #000,0 0 12px #000;padding:0 16px}
+  body.gfull #gNow{top:calc(8px + env(safe-area-inset-top));font-size:22px}
+  body.gfull #gSub{top:calc(42px + env(safe-area-inset-top));font-size:12px}
+  body.gfull #gScore{bottom:calc(64px + env(safe-area-inset-bottom));font-size:14px}
+  body.gfull #gPlay{bottom:calc(90px + env(safe-area-inset-bottom));font-size:13px;min-height:0}
+  body.gfull #gBar{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));z-index:43;margin:0}
+  body.gfull #gBar .chip{flex:0 0 auto;background:#000;opacity:.8;min-width:96px}
+  body.gfull #gLvBox{display:none}
+  body.gfull #lane{position:fixed;left:12px;right:12px;top:calc(72px + env(safe-area-inset-top));margin:0;height:70px;z-index:41;pointer-events:none;background:rgba(18,15,13,.55)}
+  body.gfull #gTune{position:fixed;left:0;right:0;top:calc(148px + env(safe-area-inset-top));z-index:43;margin:0;min-height:0;pointer-events:none;text-shadow:0 0 6px #000,0 0 12px #000}
+  body.gfull #gTune .chip{pointer-events:auto;background:#000}
   </style>`);
 
   $('.ctrls').insertAdjacentHTML('beforeend', '<button class="btn" id="grooveBtn" aria-pressed="false">Groove mode</button>');
@@ -60,6 +74,7 @@
     <div class="gsub" id="gTune" style="color:var(--ink);font-weight:600;min-height:34px;display:flex;align-items:center;justify-content:center;gap:8px"></div>
     <div class="lane" id="lane"></div>
     <button id="pad">Tap here (or F / J)</button>
+    <div id="gBar"><button class="chip" id="gStart">Start</button><button class="chip" id="gFull" aria-label="Make the tap pad fill the screen">⤢ Big pad</button></div>
     <div class="gsub" id="gScore" aria-live="polite" style="margin-top:8px"></div>
     <div class="gsub" id="gPlay" aria-live="polite" style="color:var(--acc);font-size:15px;font-weight:600;min-height:46px;margin-top:6px"></div>
     <div class="card" style="margin-top:14px">
@@ -72,6 +87,7 @@
       ${sw('heads', 'Bebop heads only', 'Rhythms only from the heads in your library (Ornithology, Confirmation and the like)')}
       ${sw('bop', 'Bebop legends', 'Rhythms only from these players')}
       <div class="row" id="gBopWho" hidden style="flex-wrap:wrap;gap:6px">${['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie', 'Bud Powell', 'Fats Navarro'].map(n => `<button class="chip" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
+      ${sw('stay', 'Never skip a lick', 'A lick that is not clean comes back until you get it. No giving up after three goes')}
       ${sw('play', 'Play it & change it', 'After you tap, a reminder to play the rhythm on your instrument, with a twist. Adds a bar of backing')}
       <div class="gman">${sw('judge', 'Early / late feedback', 'Green is in the pocket, red is off')}</div>
       <div class="row"><span class="lab">Tap timing<small id="gCalTxt"></small></span><button class="chip" id="gCal">Calibrate</button></div>
@@ -336,9 +352,9 @@
     const shift = [1, -1].find(k => fits(k * b.spb) >= Math.max(3, b.taps.length * .7) && fits(k * b.spb) > fits(0) + 1);
     const total = Math.max(b.targets.length, b.taps.length), ok = !shift && good.length / total >= .7;
     R.tries = ok ? 0 : (R.tries || 0) + 1;
-    if (!ok && R.tries < 3) R.again = b.phrase; else R.tries = 0;   // three goes, then move on
+    if (!ok && (S.stay || R.tries < 3)) R.again = b.phrase; else R.tries = 0;   // three goes, then move on (unless you chose never to skip)
     if (ok && b.role === 'answer' && !shift && b.taps.length === b.targets.length && good.length === b.targets.length) celebrate();
-    result(ok, shift ? `Right rhythm, one beat ${shift > 0 ? 'late' : 'early'}` : `${good.length} of ${total} on time${lean}`);
+    result(ok, (S.stay && !ok ? 'Same lick again. ' : '') + (shift ? `Right rhythm, one beat ${shift > 0 ? 'late' : 'early'}` : `${good.length} of ${total} on time${lean}`));
   }
   function frame() {
     if (!R) return;
@@ -395,10 +411,17 @@
   $('#pad').addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
   document.addEventListener('keydown', e => { if (!G.on || e.repeat || e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT') return; if (e.code === 'KeyF' || e.code === 'KeyJ') tap(e); });
 
+  const pl = $('#play');
+  const syncStart = () => { $('#gStart').textContent = pl.textContent; };
+  new MutationObserver(syncStart).observe(pl, { childList: true, characterData: true, subtree: true, attributes: true }); syncStart();
+  $('#gStart').onclick = () => pl.click();
+  function gfull(on) { document.body.classList.toggle('gfull', on); $('#gFull').textContent = on ? '⤡ Small pad' : '⤢ Big pad'; }
+  $('#gFull').onclick = () => gfull(!document.body.classList.contains('gfull'));
+
   const G = window.Groove = { on: false, toggle: () => (R ? stop() : start()) };
   $('#grooveBtn').onclick = () => {
     if ($('#play').classList.contains('on')) $('#play').click();   // stop whichever engine is running
-    G.on = !G.on;
+    G.on = !G.on; if (!G.on) gfull(false);
     document.body.classList.toggle('groove', G.on);
     $('#groove').hidden = !G.on;
     $('#grooveBtn').setAttribute('aria-pressed', G.on);
