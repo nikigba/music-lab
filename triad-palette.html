@@ -283,7 +283,7 @@ let live = [];
 let ctx, master;
 function audio() {
   if (!ctx) {
-    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint:'playback' });
     master = ctx.createGain(); master.gain.value = 0.9;
     const comp = ctx.createDynamicsCompressor();
     // gentle safety limiter so overlapping notes never clip

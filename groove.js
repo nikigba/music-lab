@@ -1,7 +1,9 @@
 /* Groove mode: ride + vanishing backing + shrinking click + echo game + early/late tapping */
 (function () {
   const $ = s => document.querySelector(s);
-  const KEY = 'lab:groove';
+  const HOST = window.GrooveHost || null;   // another page (Melodies) can lend its own rhythms and tempo: { play, bpm(), pool() }
+  const PLAYQ = HOST ? HOST.play : '#play';
+  const KEY = HOST ? 'lab:groove-melody' : 'lab:groove';
   const S = Object.assign({ levels: true, level: 1, vanish: true, echo: true, click: '24', ride: true, swing: 62, judge: true, lat: 0, cal: false, bop: false, heads: false, play: false, bopWho: ['Charlie Parker', 'Sonny Stitt', 'Dizzy Gillespie'] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
   if (S.calV !== 2) { S.cal = false; S.lat = 0; S.calV = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -24,7 +26,7 @@
     if (R.round > 2 && Math.random() < .75) { do tw = rnd(TWISTS); while (tw === R.lastTw && TWISTS.length > 1); R.lastTw = tw; }
     return 'Pick up your instrument. Play that rhythm on ' + rnd(NOTES) + '.' + (tw ? ' Twist: ' + tw : '');
   }
-  const bpm = () => +$('#bpm').textContent || 100;
+  const bpm = () => HOST ? HOST.bpm() : (+$('#bpm').textContent || 100);
 
   document.head.insertAdjacentHTML('beforeend', `<style>
   #grooveBtn[aria-pressed=true]{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
@@ -102,6 +104,7 @@
   }
   const setLevel = n => { S.level = Math.min(LEVELS.length, Math.max(1, n)); passes = misses = 0; if (R) R.again = null; save(); paintLv(); };
   function result(ok, text) {
+    if (HOST && HOST.onResult) HOST.onResult(ok);
     const el = $('#gScore'); el.className = 'gsub ' + (ok ? 'pass' : 'fail');
     let msg = (ok ? '✓ Got it. ' : '✗ Not yet. ') + text;
     if (S.levels) {
@@ -175,6 +178,7 @@
   }
   let poolFull = false;
   async function loadRhythms() {
+    if (HOST) { pool = HOST.pool(); loadPiano(); return; }
     if (poolFull || loading || !window.MusicLab) return; loading = true; if (!pool) quickHeads(); loadPiano();
     try {
       const all = await window.MusicLab.solos(), f = window.MusicLab.focus, got = [];
@@ -190,6 +194,7 @@
     loading = false;
   }
   const pick = () => {
+    if (HOST) pool = HOST.pool() || pool;
     let p = pool || BASIC;   // no warm-up rhythms: only real lines (BASIC is just the first seconds, before any solo has loaded)
     if (pool) {
       let q = pool;
@@ -250,17 +255,20 @@
       b.role = i < 1 ? 'count' : 'cal';
       for (let k = 0; k < 4; k++) { clk(at(k)); if (b.role === 'cal') b.targets.push({ t: at(k) }); }
     } else if (i === 0) { b.role = 'count'; for (let k = 0; k < 4; k++) clk(at(k)); }
-    else if (R.melodyPend) {   // the tune gets a bar of its own, on the grid; the next rhythm starts after it
-      const ph = R.melodyPend; R.melodyPend = null; b.role = 'melody';
+    else if (R.melodyPend || R.mel) {   // the tune gets bars of its own, on the grid; the next rhythm starts after it
+      if (!R.mel) { R.mel = { ph: R.melodyPend, k: 0 }; R.melodyPend = null; }
+      const ph = R.mel.ph, mb = ph.bars || [ph], cur = mb[R.mel.k]; b.role = 'melody'; b.k = R.mel.k; b.L = mb.length;
       if (S.ride) { [0, 1, 2, 3].forEach(k => ride(at(k), k % 2 ? 1 : .7)); [1.5, 3.5].forEach(x => ride(at(swung(x)), .5)); }
-      const sorted = ph.p.slice().sort((a, c) => a - c), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
-      ph.n.forEach((x, k, n) => pianoNote(ph.p[k] + sh, at(swung(x)), Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
-      const bt = $('#gTuneBtn'); if (bt) setTimeout(() => { bt.disabled = false; bt.textContent = '▶'; }, Math.max(0, (t0 + b.len - ctx.currentTime) * 1000));
+      if (cur.n.length) {
+        const sorted = cur.p.slice().sort((a, c) => a - c), med = sorted[Math.floor(sorted.length / 2)], sh = 12 * Math.round((66 - med) / 12);
+        cur.n.forEach((x, k, n) => pianoNote(cur.p[k] + sh, at(swung(x)), Math.min(.5, ((n[k + 1] ?? 4) - x) * spb * .9)));
+      }
+      if (++R.mel.k >= mb.length) { R.mel = null; const bt = $('#gTuneBtn'); if (bt) setTimeout(() => { bt.disabled = false; bt.textContent = '▶'; }, Math.max(0, (t0 + b.len - ctx.currentTime) * 1000)); }
     }
     else {
       const L = S.levels ? lv() : null, echo = L ? true : S.echo;
       const phase = echo ? R.phase : 0;
-      b.silent = L ? !!L.drop && phase === 1 : vanishStep();
+      b.silent = L ? !!L.drop && phase >= (R.L || 1) && phase < 2 * (R.L || 1) : vanishStep();
       if (!b.silent) {
         if (L ? L.ride : S.ride) { [0, 1, 2, 3].forEach(k => ride(at(k), k % 2 ? 1 : .7)); [1.5, 3.5].forEach(x => ride(at(swung(x)), .5)); }
         const c = L ? L.click : S.click;
@@ -269,15 +277,20 @@
         else if (c === '8' && i % 2 === 0) clk(at(3));
       }
       if (echo) {
-        R.phase = (phase + 1) % (S.play ? 4 : 3);
+        R.phase = phase + 1;
         if (!pool) loadRhythms();
+        const bs = () => R.phrase.bars || [R.phrase];
         if (phase === 0 && !pool && t0 - (R.t0 || (R.t0 = t0)) < 4) { R.phase = 0; b.role = 'rest'; b.wait = 'Loading the tunes'; loadRhythms(); }
         else if (phase === 0 && R.hold && t0 < R.hold) { R.phase = 0; b.role = 'rest'; b.wait = 'Let it ring'; }
         else if (phase === 0) {
-          R.phrase = R.again || pick(); R.again = null; b.role = 'call'; b.from = R.phrase.from;
-          R.phrase.n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
-        } else if (phase === 1) { b.role = 'answer'; b.phrase = R.phrase; b.targets = R.phrase.n.map(x => ({ t: at(swung(x)) })); }
-        else { b.role = 'rest'; if (S.play && phase === 2) R.playTxt = playPrompt(); }
+          R.phrase = R.again || pick(); R.again = null; R.L = bs().length; b.role = 'call'; b.from = R.phrase.from; b.k = 0; b.L = R.L;
+          bs()[0].n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
+        } else if (phase < R.L) {   // the next bar of a longer phrase
+          b.role = 'call'; b.from = R.phrase.from; b.k = phase; b.L = R.L;
+          bs()[phase].n.forEach((x, k, n) => voice(at(swung(x)), Math.min(.4, ((n[k + 1] ?? 4) - x) * spb * .8)));
+        } else if (phase < 2 * R.L) { b.role = 'answer'; b.phrase = R.phrase; b.k = phase - R.L; b.L = R.L; b.targets = bs()[b.k].n.map(x => ({ t: at(swung(x)) })); }
+        else { b.role = 'rest'; if (S.play && phase === 2 * R.L) R.playTxt = playPrompt(); }
+        if (phase > 0 && R.phase >= 2 * R.L + (S.play ? 2 : 1)) R.phase = 0;
       } else {
         R.phase = 0;
         // free tapping: any swung 8th is a fair target
@@ -292,8 +305,8 @@
     if (b.role === 'rest') $('#head')?.remove();   // keep your taps on screen next to the answer
     else $('#lane').innerHTML = [0, 1, 2, 3].map(k => `<i class="bl" style="left:${k * 23.5 + 3}%"></i>`).join('') + '<i class="head" id="head"></i>';
     const name = { melody: 'The tune', count: 'Count in', call: 'Listen', answer: 'Your turn', play: 'Stay with it', cal: 'Tap with the click', rest: S.play ? 'Your instrument' : 'Breathe' }[b.role];
-    $('#gNow').textContent = b.wait || name;
-    if (b.role === 'call') showTune(R.phrase);
+    $('#gNow').textContent = b.wait || name + (b.L > 1 ? ` ${b.k + 1}/${b.L}` : '');
+    if (b.role === 'call' && !b.k) showTune(R.phrase);
     $('#gPlay').textContent = b.role === 'rest' && S.play && R.playTxt ? R.playTxt : '';
     $('#gSub').textContent = b.role === 'melody' ? 'Listen to the notes. The next rhythm comes right after' : b.wait ? (b.wait === 'Let it ring' ? 'Empty bar, then the next rhythm' : 'Real lines from your library, one moment') : b.role === 'call' ? `Sing it. From: ${b.from}` : b.role === 'cal' ? `${Math.max(1, 5 - b.i)} bars left` : b.role === 'rest' ? (S.play ? 'Compare your dots, then play it' : 'Compare your dots with the circles') : b.silent ? 'Backing is gone. Keep stepping.' : 'Step on every beat';
   }
@@ -330,7 +343,7 @@
     src.connect(g); g.connect(bus); src.start(t); src.stop(end + .02);
   }
   function playTune() {
-    const ph = R && R.tune; if (!ph || !ctx || !ph.p || R.melodyPend) return;
+    const ph = R && R.tune; if (!ph || !ctx || !ph.p || R.melodyPend || R.mel) return;
     if (!pianoBufs) loadPiano();   // not ready yet: the synth plays this time, piano from the next press
     if (ctx.state !== 'running') ctx.resume();
     R.melodyPend = ph;   // it plays in the next bar, so nothing lands on top of it
@@ -343,6 +356,21 @@
     }
     if (!S.judge && !S.levels) return;
     const hit = b.taps.filter(p => p.err != null), good = hit.filter(p => Math.abs(p.err) <= .06);
+    if (b.role === 'answer' && b.L > 1) {   // a phrase of several bars is judged once, after its last bar
+      if (!b.k) R.acc = { good: 0, total: 0, taps: 0, targets: 0, perfect: true };
+      const A = R.acc; if (!A) return;
+      A.good += good.length; A.total += Math.max(b.targets.length, b.taps.length); A.taps += b.taps.length; A.targets += b.targets.length;
+      A.perfect = A.perfect && b.taps.length === b.targets.length && good.length === b.targets.length;
+      if (b.k < b.L - 1) return;
+      R.acc = null;
+      if (!A.taps) { R.again = b.phrase; $('#gScore').className = 'gsub'; $('#gScore').textContent = 'No taps that time. Same one again'; return; }
+      const ok = A.good / Math.max(1, A.total) >= .7;
+      R.tries = ok ? 0 : (R.tries || 0) + 1;
+      if (!ok && (S.stay || R.tries < 3)) R.again = b.phrase; else R.tries = 0;
+      if (ok && A.perfect) celebrate();
+      result(ok, (S.stay && !ok ? 'Same lick again. ' : '') + `${A.good} of ${A.total} on time`);
+      return;
+    }
     // no taps: you stepped away, so it doesn't count against the round
     if (!b.taps.length) { if (!b.free) { R.again = b.phrase; $('#gScore').className = 'gsub'; $('#gScore').textContent = 'No taps that time. Same one again'; } return; }
     const avg = hit.length ? Math.round(hit.reduce((a, p) => a + p.err, 0) / hit.length * 1000) : 0;
@@ -391,14 +419,14 @@
     R = { next: ctx.currentTime + .15, i: 0, phase: 0, bars: [], shown: -1, v: { silent: false, left: 2, len: 1 }, cal: cal ? [] : null };
     $('#gScore').textContent = ''; $('#gScore').className = 'gsub'; $('#gTune').innerHTML = ''; passes = misses = 0; paintLv();
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(frame);
-    $('#play').textContent = 'Stop'; $('#play').classList.add('on');
+    $(PLAYQ).textContent = 'Stop'; $(PLAYQ).classList.add('on');
     try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
   }
   function stop() {
     if (!R) return;
     clearInterval(timer); cancelAnimationFrame(raf); bus.disconnect(); R = null;
     try { wake && wake.release(); } catch (e) {} wake = null;
-    $('#play').textContent = 'Start'; $('#play').classList.remove('on');
+    $(PLAYQ).textContent = 'Start'; $(PLAYQ).classList.remove('on');
     $('#gNow').textContent = 'Step on every beat'; $('#gSub').textContent = 'Press Start. One bar of count-in.'; $('#lane').innerHTML = ''; $('#gPlay').textContent = ''; $('#gTune').innerHTML = '';
   }
   function endCal() {
@@ -411,7 +439,7 @@
   $('#pad').addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
   document.addEventListener('keydown', e => { if (!G.on || e.repeat || e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT') return; if (e.code === 'KeyF' || e.code === 'KeyJ') tap(e); });
 
-  const pl = $('#play');
+  const pl = $(PLAYQ);
   const syncStart = () => { $('#gStart').textContent = pl.textContent; };
   new MutationObserver(syncStart).observe(pl, { childList: true, characterData: true, subtree: true, attributes: true }); syncStart();
   $('#gStart').onclick = () => pl.click();
@@ -420,12 +448,13 @@
 
   const G = window.Groove = { on: false, toggle: () => (R ? stop() : start()) };
   $('#grooveBtn').onclick = () => {
-    if ($('#play').classList.contains('on')) $('#play').click();   // stop whichever engine is running
+    if ($(PLAYQ).classList.contains('on')) $(PLAYQ).click();   // stop whichever engine is running
     G.on = !G.on; if (!G.on) gfull(false);
     document.body.classList.toggle('groove', G.on);
     $('#groove').hidden = !G.on;
     $('#grooveBtn').setAttribute('aria-pressed', G.on);
     if (G.on) loadRhythms();
   };
+  if (HOST) { S.heads = false; S.bop = false; ['heads', 'bop'].forEach(k => { const r = $(`[data-g=${k}]`).closest('.row'); if (r) r.style.display = 'none'; }); $('#grooveBtn').hidden = true; $('#grooveBtn').click(); }
   paint();
 })();

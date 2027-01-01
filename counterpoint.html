@@ -62,7 +62,7 @@ const save=()=>{try{localStorage.setItem("lab:cp",JSON.stringify(st))}catch(e){}
 let token=0,timers=[],half=false,ctx,master,pianoLoad=null,live=[],buffers={},running=false;
 const SK=Object.keys(PIANO).map(Number).sort((a,b)=>a-b);
 function audio(){
-  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"}); master=ctx.createGain(); master.gain.value=.9;
+  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"}); master=ctx.createGain(); master.gain.value=.9;
     const c=ctx.createDynamicsCompressor(); c.threshold.value=-8; c.knee.value=6; c.ratio.value=12; master.connect(c); c.connect(ctx.destination); }
   if(ctx.state==="suspended") ctx.resume();
   if(!pianoLoad) pianoLoad=Promise.all(Object.entries(PIANO).map(([m,url])=>new Promise(res=>{

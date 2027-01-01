@@ -22,7 +22,7 @@
       ['speed.html', '⚡ Speed drill'],
       ['home-base.html', '🏠 Triad Home Base'],
       ['solo-ear.html', '🎹 Solo Ear Lessons'],
-      ['solo-pieces.html', '🧩 Solo Pieces (Dexterity, Donna Lee)'],
+      ['solo-pieces.html', '🧩 Melodies (Dexterity, Donna Lee)'],
       ['blues.html?focus=14', '1 → 4'],
       ['blues.html', 'Blues Vocab'],
       ['triad-trainer.html', 'Major Triad Trainer'],

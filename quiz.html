@@ -66,7 +66,7 @@ const shuffle=(r,a)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.flo
 const DRONE_LOOP=24.2548125;
 let ctx,master,buffers={},pianoLoad=null,droneBuf=null,droneStart=0,droneLoad=null,drone=null,voices=[];
 function audio(){
-  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
     master=ctx.createGain();master.gain.value=.9;const comp=ctx.createDynamicsCompressor();
     comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.25;master.connect(comp);comp.connect(ctx.destination);}
   if(ctx.state==='suspended')ctx.resume();loadPiano();loadDrone();return ctx;

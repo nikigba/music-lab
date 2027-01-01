@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solo Pieces</title>
+<title>Melodies</title>
 <style>
 :root{--bg:#14110f;--card:#1f1a16;--ink:#f2e9de;--dim:#a99b8c;--gold:#e9b96e;--line:#3a3028;--ok:#7bc58a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:14px 14px 90px}
@@ -28,8 +28,21 @@ button.b.on{border-color:var(--gold);color:var(--gold)}
 #keybig{font-size:42px;font-weight:800;color:var(--gold);text-align:center;margin:6px 0}
 #msg{text-align:center;color:var(--dim);min-height:22px;font-size:14px}
 select{background:#2b231c;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px}
+#gwrap{--soft:#d8cdc1;--mut:#a99b8c;--acc:#e9b96e;--accbg:#2b231c;--green:#7bc58a;--red:#d9675e;--card:#1f1a16}
+#gwrap .ctrls{display:none}.gsub2{color:var(--gold);font-size:13px;min-height:18px;text-align:center}#gwrap [hidden]{display:none!important}
+#gwrap .row{justify-content:space-between;padding:9px 0;border-top:1px solid #241f1b;margin:0}
+#gwrap .row label,#gwrap .row .lab{font-size:14px;color:var(--soft)}#gwrap .row .lab small{display:block;color:#7d7268;font-size:12px;margin-top:2px}
+#gwrap .card{background:#19140f;border-color:#2e2824}
+#gwrap .btn{border:1px solid var(--line);background:#2b231c;color:var(--soft);border-radius:12px;padding:12px 18px;font-size:15px;font-weight:600;min-height:48px}
+.sw{width:46px;height:28px;border-radius:999px;border:1px solid var(--line);background:#120f0d;position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#7d7268;transition:left .15s,background .15s}
+.sw[aria-checked=true]{background:#2b231c;border-color:#5a4a33}.sw[aria-checked=true]::after{left:21px;background:var(--gold)}
+.seg{display:inline-flex;background:#120f0d;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:var(--dim);padding:8px 12px;border-radius:8px;font-size:13.5px;font-weight:600;min-height:36px}
+.seg button[aria-pressed=true]{background:#2b231c;color:var(--gold)}
+.vol{width:180px}
 </style></head><body>
-<h1>Solo Pieces</h1>
+<h1>Melodies</h1>
 <div class="chips" id="tunes"></div>
 <p class="sub" id="sub"></p>
 <div class="chips" id="list"></div>
@@ -51,6 +64,14 @@ select{background:#2b231c;color:var(--ink);border:1px solid var(--line);border-r
   <div class="row"><button class="b main" id="allKeys">▶ All keys</button><button class="b" id="stop">■ Stop</button><button class="b" id="done">✓ Got it, next piece</button></div>
   <div class="row"><label style="flex:1">All keys plays the piece in a random key each round. Numbers are hidden while it runs.</label></div>
 </div>
+<div class="card" id="gwrap">
+  <h2>🥁 Groove mode: the rhythms of this melody</h2>
+  <div class="desc" id="rInfo"></div>
+  <div class="row"><span class="lab">Length<small>How much you tap back at once</small></span><div class="seg" id="rLen"></div></div>
+  <div class="row"><span class="lab">Step up by itself<small>After 4 clean answers the length grows: 1, 2, 4, 8 bars, whole tune</small></span><button class="sw" id="rAuto" role="switch" aria-label="Step up by itself"></button></div>
+  <div class="gsub2" id="rStep"></div>
+  <div class="ctrls"><button class="btn play" id="gPlayBtn">Start</button></div>
+</div>
 <script src="piano.js"></script>
 <script>
 const DL=[{"name":"Turn on the 7, slide down, arpeggio from the 3rd","a":1,"b":2,"desc":"Starts on the major 7 and turns 7\u20131\u20137, slides chromatically 6 \u2192 b6 down to the 5, then walks the scale down (5\u20114\u20113\u20112) and climbs the VI7 arpeggio from its 3rd.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"]],"nt":[[0,1.5,0.5,71],[0,2.0,0.5,71],[0,2.5,0.25,72],[0,2.75,0.25,71],[0,3.0,0.5,69],[0,3.5,0.5,68],[1,0.0,0.5,67],[1,0.5,0.5,65],[1,1.0,0.5,64],[1,1.5,0.5,62],[1,2.0,0.5,61],[1,2.5,0.5,52],[1,3.0,0.5,55],[1,3.5,0.5,57]]},{"name":"Turn around 1, then chromatic steps down","a":3,"b":4,"desc":"b7\u20131\u2013b7 is a turn around the 1, then two chromatic descents: 6\u20115\u2011#4 and 7\u20116\u2011b6, over II7.","bars":2,"ch":[[0,0.0,2,"dominant"],[1,0.0,2,"dominant"]],"nt":[[0,0.0,0.333,58],[0,0.333,0.333,60],[0,0.667,0.333,58],[0,1.0,0.5,57],[0,1.5,0.5,55],[0,2.0,0.5,54],[0,2.5,0.5,57],[0,3.0,0.5,60],[0,3.5,0.5,64],[1,0.0,0.5,59],[1,0.5,0.5,57],[1,2.5,0.5,56],[1,3.0,0.5,56],[1,3.5,0.5,54]]},{"name":"Ninth arpeggio up on the ii, V7 climbs and drops","a":5,"b":6,"desc":"Over the ii, one chromatic neighbour (5 \u2192 b2) then 2\u20114\u20116\u20111\u20113\u20115, a ninth chord from its root. Over V7 it climbs 4\u20116\u20111\u20113 and drops back with a chromatic touch.","bars":2,"ch":[[0,0.0,2,"minor"],[1,0.0,7,"dominant"]],"nt":[[0,0.0,0.5,55],[0,0.5,0.5,49],[0,1.0,0.5,50],[0,1.5,0.5,53],[0,2.0,0.5,57],[0,2.5,0.5,60],[0,3.0,0.5,64],[0,3.5,0.5,67],[1,0.0,0.5,65],[1,0.5,0.5,57],[1,1.0,0.5,60],[1,1.5,0.5,64],[1,2.0,0.5,63],[1,2.5,0.5,56],[1,3.0,0.5,55],[1,3.5,0.5,53]]},{"name":"Major 7 arpeggio up, then arpeggio from the b3 of the ii","a":7,"b":8,"desc":"Bar 7 climbs 3\u20115\u20117\u20112 on the major chord. Bar 8 climbs from the b3 of the ii chord (b7\u20112\u20114\u20116) and resolves b6 \u2192 3.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,7,"minor"],[1,2.0,0,"dominant"]],"nt":[[0,0.0,0.5,52],[0,0.5,0.5,55],[0,1.0,0.5,59],[0,1.5,0.5,62],[0,2.0,1.0,60],[0,3.0,0.5,55],[0,3.5,0.5,57],[1,0.0,0.5,58],[1,0.5,0.5,62],[1,1.0,0.5,65],[1,1.5,0.5,69],[1,2.0,0.5,68],[1,2.5,0.5,64]]},{"name":"Scale run down from the 5, chromatic neighbour on the b7","a":9,"b":10,"desc":"A step-wise run 5\u20115\u20114\u20113\u20112 on the IV chord, then a chromatic wiggle b7\u2011b6\u20115\u20114 over the bII7.","bars":2,"ch":[[0,0.0,5,"major"],[1,0.0,10,"dominant"]],"nt":[[0,0.0,2.0,67],[0,2.0,0.5,67],[0,2.5,0.5,65],[0,3.0,0.5,64],[0,3.5,0.5,62],[1,0.0,0.5,67],[1,0.5,0.5,65],[1,2.0,0.5,70],[1,2.5,0.5,68],[1,3.0,0.5,67],[1,3.5,0.5,65]]},{"name":"Chromatic climb, run down, VI7 arpeggio from the 3rd","a":11,"b":12,"desc":"3\u20114\u2011#4\u20115 climbs by half steps, runs down 5\u20114\u20113\u20112, then climbs the VI7 arpeggio from its 3rd and turns back.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"]],"nt":[[0,0.0,0.5,64],[0,0.5,0.5,64],[0,1.0,0.5,65],[0,1.5,0.5,66],[0,2.0,0.5,67],[0,2.5,0.5,65],[0,3.0,0.5,64],[0,3.5,0.5,62],[1,0.0,0.5,61],[1,0.5,0.5,64],[1,1.0,0.5,67],[1,1.5,0.5,69],[1,2.0,0.333,70],[1,2.333,0.333,72],[1,2.667,0.333,70],[1,3.0,0.5,69],[1,3.5,0.5,67]]},{"name":"Chromatic walk-down, arpeggio up, chromatic drop","a":13,"b":14,"desc":"#4\u20113\u2011b3\u2011b2\u20112\u20111 walks down by half steps, climbs 1\u20113\u20115, then 7\u2011b7\u20116\u2011b6 drops chromatically.","bars":2,"ch":[[0,0.0,2,"dominant"],[1,0.0,2,"dominant"]],"nt":[[0,0.0,0.5,66],[0,0.5,0.5,64],[0,1.0,0.5,63],[0,1.5,0.5,61],[0,2.0,0.5,62],[0,2.5,0.5,60],[0,3.0,0.5,52],[0,3.5,0.5,55],[1,0.0,0.333,59],[1,0.333,0.333,58],[1,0.667,0.333,57],[1,1.0,1.0,56]]},{"name":"ii arpeggios and an enclosure into the V7","a":15,"b":16,"desc":"Moves through the ii (5\u20114\u20116\u20111\u20113\u20112\u20116\u20111) and then circles around the target notes over V7 (7\u20112\u20114\u20112\u2011b6\u2011b7\u2011b6\u20115\u20114).","bars":2,"ch":[[0,0.0,2,"minor"],[1,0.0,7,"dominant"]],"nt":[[0,0.0,0.5,67],[0,0.5,0.5,65],[0,1.0,0.5,57],[0,1.5,0.5,60],[0,2.0,0.5,64],[0,2.5,0.5,62],[0,3.0,0.5,57],[0,3.5,0.5,60],[1,0.0,0.5,59],[1,0.5,0.5,62],[1,1.0,0.5,65],[1,1.5,0.5,62],[1,2.0,0.333,68],[1,2.333,0.333,70],[1,2.667,0.333,68],[1,3.0,0.5,67],[1,3.5,0.5,65]]},{"name":"Bridge: neighbours around 7 and 2, then run down","a":21,"b":22,"desc":"Over the half-diminished chord the line circles the 7 and 2 (b6\u20116\u20117\u2011b2\u20112\u2011b2\u20117\u20116), then runs down 4\u20113\u20112\u20111 with a 1\u20112\u20111\u20117 turn.","bars":2,"ch":[[0,0.0,11,"half-diminished"],[1,0.0,4,"dominant"]],"nt":[[0,0.0,0.5,56],[0,0.5,0.5,57],[0,1.0,0.5,59],[0,1.5,0.5,61],[0,2.0,0.5,62],[0,2.5,0.5,61],[0,3.0,0.5,59],[0,3.5,0.5,57],[1,0.0,0.333,65],[1,0.333,0.333,67],[1,0.667,0.333,65],[1,1.0,0.5,64],[1,1.5,0.5,62],[1,2.0,0.333,60],[1,2.333,0.333,62],[1,2.667,0.333,60],[1,3.0,0.5,59],[1,3.5,0.5,56]]},{"name":"Chromatic wiggles around 3, 4 and 5","a":25,"b":26,"desc":"Half-step neighbours: 3\u2011b3\u20113, 4\u2011#4\u20114\u2011#4\u20115, then b6\u20115\u2011b6\u20115 and a run down #4\u20114\u20113\u20112 (the 24th bar pickup leads in).","bars":2,"ch":[[0,0.0,9,"minor"],[1,0.0,4,"dominant"]],"nt":[[0,0.0,0.5,64],[0,0.5,0.5,63],[0,1.0,0.5,64],[0,1.5,0.5,65],[0,2.0,0.5,66],[0,2.5,0.5,65],[0,3.0,0.5,66],[0,3.5,0.5,67],[1,0.0,0.5,68],[1,0.5,0.5,67],[1,1.0,0.5,68],[1,1.5,0.5,67],[1,2.0,0.5,66],[1,2.5,0.5,65],[1,3.0,0.5,64],[1,3.5,0.5,62],[-1,3.5,0.5,59]]},{"name":"1\u20112\u20111\u20117 turn, then diminished arpeggio","a":27,"b":28,"desc":"The turn 1\u20112\u20111\u20117 played twice, then up the diminished chord b3\u2011#4\u20116\u20111 and down.","bars":2,"ch":[[0,0.0,9,"minor"],[1,0.0,3,"diminished"]],"nt":[[0,0.0,0.5,60],[0,0.5,0.25,62],[0,0.75,0.25,60],[0,1.0,0.5,59],[0,1.5,0.5,60],[0,2.0,0.5,62],[0,2.5,0.5,60],[0,3.0,0.5,59],[0,3.5,0.5,57],[1,0.0,0.5,51],[1,0.5,0.5,54],[1,1.0,0.5,57],[1,1.5,0.5,60],[1,2.0,0.5,63],[1,2.5,0.5,71],[1,3.0,0.5,69],[1,3.5,0.5,68]]},{"name":"Two ii\u2013Vs: run down, arpeggio up","a":29,"b":30,"desc":"Run down 5\u20114\u20113\u20112 with a chromatic touch (b2) into 6\u20115, then the next ii\u2013V climbs 4\u20116\u20111\u20113 and runs down 2\u20111\u20117\u20116.","bars":2,"ch":[[0,0.0,4,"minor"],[0,2.0,9,"dominant"],[1,0.0,2,"minor"],[1,2.0,7,"dominant"]],"nt":[[0,0.0,0.5,67],[0,0.5,0.5,65],[0,1.0,0.5,64],[0,1.5,0.5,62],[0,2.0,0.5,61],[0,2.5,0.5,58],[0,3.0,0.5,57],[0,3.5,0.5,55],[1,0.0,0.5,53],[1,0.5,0.5,57],[1,1.0,0.5,60],[1,1.5,0.5,64],[1,2.0,0.5,62],[1,2.5,0.5,60],[1,3.0,0.5,59],[1,3.5,0.5,57]]},{"name":"Ending turnaround: arpeggio and chromatic line to #4","a":31,"b":32,"desc":"1\u20115\u20116\u20117 then a long descent 1\u20117\u20116\u2011b6\u20115\u20114\u20113 and back up through 4\u2011#4.","bars":2,"ch":[[0,0.0,0,"major"],[1,0.0,2,"minor"],[1,2.0,7,"dominant"]],"nt":[[0,0.0,1.0,60],[0,2.5,0.5,55],[0,3.0,0.5,57],[0,3.5,0.5,59],[1,0.0,0.5,60],[1,0.5,0.5,59],[1,1.0,0.5,57],[1,1.5,0.5,56],[1,2.0,0.5,55],[1,2.5,0.5,53],[1,3.0,0.333,52],[1,3.333,0.333,53],[1,3.667,0.333,54]]},{"name":"Last bars: landing on the 5","a":33,"b":35,"desc":"The head's closing notes: 5\u20113\u20114\u20115 and the final turn 7\u20116\u2011#4\u20112\u20113.","bars":3,"ch":[[0,0.0,0,"major"],[1,0.0,9,"dominant"],[2,0.0,2,"dominant"]],"nt":[[0,0.0,0.5,55],[0,0.5,0.5,52],[0,1.0,0.5,53],[0,1.5,0.5,55],[0,2.0,1.0,55],[1,3.5,0.5,52],[2,0.0,0.5,59],[2,0.5,0.5,57],[2,1.0,0.5,54],[2,1.5,0.5,50],[2,2.0,1.0,52]]}];
@@ -68,12 +89,12 @@ const st=Object.assign({done:[],cur:0,hide:false,key:0},(()=>{try{return JSON.pa
 // progress is kept per tune. Dexterity is the main tune now; older saved progress belonged to Donna Lee.
 if(!st.tune){ st.prog={dl:{done:st.done||[],cur:st.cur||0}}; st.tune="dex"; st.done=[]; st.cur=0; }
 st.prog=st.prog||{}; DATA=TUNES[st.tune].pieces;
-function setTune(t){ cut(); st.prog[st.tune]={done:st.done,cur:st.cur}; st.tune=t; const p=st.prog[t]||{done:[],cur:0}; st.done=p.done; st.cur=p.cur; DATA=TUNES[t].pieces; part=0; save(); render(); }
+function setTune(t){ cut(); st.prog[st.tune]={done:st.done,cur:st.cur}; st.tune=t; const p=st.prog[t]||{done:[],cur:0}; st.done=p.done; st.cur=p.cur; DATA=TUNES[t].pieces; part=0; save(); render(); gHalt(); rInfo(); }
 const save=()=>{ st.tn=TUNES[st.tune].name; st.names=DATA.map(p=>p.name); try{localStorage.setItem("lab:pieces",JSON.stringify(st))}catch(e){} };
 let part=0, token=0, timers=[], half=false, ctx,master,pianoLoad=null,live=[],buffers={};
 const SK=Object.keys(PIANO).map(Number).sort((a,b)=>a-b);
 function audio(){
-  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"}); master=ctx.createGain(); master.gain.value=.9;
+  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"}); master=ctx.createGain(); master.gain.value=.9;
     const c=ctx.createDynamicsCompressor(); c.threshold.value=-8; c.knee.value=6; c.ratio.value=12; master.connect(c); c.connect(ctx.destination); }
   if(ctx.state==="suspended") ctx.resume();
   if(!pianoLoad) pianoLoad=Promise.all(Object.entries(PIANO).map(([m,url])=>new Promise(res=>{
@@ -119,7 +140,7 @@ function cur(){ return DATA[st.cur]; }
 const partRange=p=>part===0?[0,p.bars-1]:[part-1,part-1];
 let running=false;
 async function playOnce(k){
-  await audio(); cut(); const p=cur(), [a,z]=partRange(p);
+  gHalt(); await audio(); cut(); const p=cur(), [a,z]=partRange(p);
   const len=schedule(p,k,a,z,ctx.currentTime+.08);
   $("play").textContent="■ Stop"; running=true; const my=token;
   timers.push(setTimeout(()=>{ if(my===token) cut(); },len*1000+120));
@@ -163,7 +184,7 @@ $("done").onclick=()=>{ cut(); if(!st.done.includes(st.cur)) st.done.push(st.cur
 // All keys: home → piece with chords → your turn (silent) → piece again → next key
 $("allKeys").onclick=async()=>{
   if(running){ cut(); return; }
-  await audio(); cut(); running=true; $("allKeys").textContent="■ Stop"; const my=token;
+  gHalt(); await audio(); cut(); running=true; $("allKeys").textContent="■ Stop"; const my=token;
   const p=cur(), [a,z]=partRange(p); let bag=[];
   const wait=ms=>new Promise(r=>{ const id=setTimeout(()=>{timers=timers.filter(x=>x!==id);r()},ms); timers.push(id); });
   const hid=st.hide; if(!hid){ st.hide=true; render(); }
@@ -183,7 +204,43 @@ $("allKeys").onclick=async()=>{
   }
   if(!hid){ st.hide=false; render(); }
 };
-render();
+/* ---- Groove mode (groove.js) fed with the bar rhythms of this melody; the ones that come back are drawn more often ---- */
+const CH=[[1,"1 bar"],[2,"2 bars"],[4,"4 bars"],[8,"8 bars"],[0,"Whole tune"]];
+st.chunk=st.chunk===undefined?1:st.chunk; let gPass=0;
+function rBars(){   // every bar of the melody in order, with its notes as [beat, midi]
+  const seen=new Set(), out=[];
+  DATA.forEach(p=>{ for(let b=0;b<p.bars;b++){ const id=(p.sec||"")+"|"+(p.a+b); if(seen.has(id)) continue; seen.add(id);
+    out.push({abs:p.a+b,ns:p.nt.filter(n=>n[0]===b).map(n=>[Math.round(n[1]*1000)/1000,n[3]]).sort((x,y)=>x[0]-y[0])}); } });
+  return out;
+}
+function rCells(){   // chunks of st.chunk bars (aligned 1-2, 3-4 ...), identical ones counted so the recurring ones can be drawn more often
+  const bars=rBars(), C=st.chunk||bars.length, map=new Map();
+  for(let i=0;i+(st.chunk?C:0)<=bars.length&&i<bars.length;i+=C){
+    const w=bars.slice(i,i+C), tot=w.reduce((a,x)=>a+x.ns.length,0); if(tot<2) continue;
+    const key=w.map(x=>x.ns.map(y=>y[0]).join(",")).join("|"); let c=map.get(key); if(!c){ c={w,n:0,abs:w[0].abs,end:w[w.length-1].abs}; map.set(key,c); } c.n++; }
+  return [...map.values()];
+}
+function rInfo(){ const cs=rCells(), rec=cs.filter(c=>c.n>1).length, nm=TUNES[st.tune].name;
+  $("rInfo").textContent=`${cs.length} different ${st.chunk===1?"bar rhythms":st.chunk?st.chunk+"-bar stretches":"whole tune"} in ${nm}${st.chunk===1?`, ${rec} of them come back and are played more often`:""}. You hear it, then tap it back. The ▶ button plays it with its notes. Tempo and key are set above.`;
+  $("rLen").innerHTML=CH.map(([v,l])=>`<button data-v="${v}" aria-pressed="${st.chunk===v}">${l}</button>`).join("");
+  $("rAuto").setAttribute("aria-checked",st.auto!==false); }
+window.GrooveHost={ play:"#gPlayBtn", bpm:()=>+$("tempo").value,
+  pool(){ const out=[], sh=shiftOf(st.key), name=TUNES[st.tune].name;
+    rCells().forEach(c=>{ const bars=c.w.map(x=>({n:x.ns.map(y=>y[0]),p:x.ns.map(y=>y[1]+sh)}));
+      const from=`${name}, ${c.w.length>1?`bars ${c.abs}–${c.end}`:`bar ${c.abs}`}`+(c.n>1?` (comes back ×${c.n})`:"");
+      const ph=c.w.length>1||!st.chunk?{bars,n:bars[0].n,p:[].concat(...bars.map(x=>x.p)),from}:{n:bars[0].n,p:bars[0].p,from};
+      for(let i=0;i<(c.n>1?c.n*2:1);i++) out.push(ph); });
+    return out.length?out:null; },
+  onResult(ok){ if(!ok||st.auto===false||!st.chunk) { if(!ok) gPass=Math.max(0,gPass-0); return; }
+    if(++gPass>=4){ gPass=0; const i=CH.findIndex(x=>x[0]===st.chunk), nx=CH[i+1]; if(nx&&(nx[0]===0||nx[0]<rBars().length)){ st.chunk=nx[0]; save(); rInfo(); $("rStep").textContent="Stepped up: now "+nx[1]; } } } };
+$("rLen").onclick=e=>{ const b=e.target.closest("[data-v]"); if(!b) return; st.chunk=+b.dataset.v; gPass=0; save(); rInfo(); $("rStep").textContent=""; gHalt(); };
+$("rAuto").onclick=()=>{ st.auto=st.auto===false; save(); rInfo(); };
+const gOn=()=>$("gPlayBtn").classList.contains("on");
+const gHalt=()=>{ if(window.Groove&&gOn()) Groove.toggle(); };
+
+render(); rInfo();
 </script>
+<script src="groove.js"></script>
+<script>$("gPlayBtn").onclick=()=>{ cut(); running=false; $("play").textContent="▶ Play"; $("allKeys").textContent="▶ All keys"; Groove.toggle(); };</script>
 <script src="lab.js"></script>
 </body></html>

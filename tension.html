@@ -56,7 +56,7 @@ if(!D[st.t]) st.t=0;
 const save=()=>{try{localStorage.setItem("lab:tn",JSON.stringify(st))}catch(e){}};
 let ctx,master,pianoLoad,buffers={},live=[],timers=[],token=0,sel=-1;
 const SK=Object.keys(PIANO).map(Number).sort((a,b)=>a-b);
-function audio(){ if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"}); master=ctx.createGain(); master.gain.value=.7;
+function audio(){ if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"}); master=ctx.createGain(); master.gain.value=.7;
   const c=ctx.createDynamicsCompressor(); c.threshold.value=-16; c.knee.value=12; c.ratio.value=6; c.attack.value=.001; master.connect(c); c.connect(ctx.destination); }
   if(ctx.state==="suspended") ctx.resume();
   if(!pianoLoad) pianoLoad=Promise.all(Object.entries(PIANO).map(([m,url])=>new Promise(res=>{ const bin=atob(url.slice(url.indexOf(",")+1)),u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); ctx.decodeAudioData(u.buffer,b=>{buffers[m]=b;res()},()=>res()); })));
